@@ -1,0 +1,1793 @@
+﻿<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Baud vs Rubino</title>
+<meta name="claude:search" content="Gioco 3D da browser per telefono a mini-sfide veloci con due streamer in versione cartone. Si fanno scherzi a tema calcio: mettere una sciarpa senza farsi vedere in un salotto, tirare un rigore in uno stadio notturno, fare un tatuaggio a chi dorme. Stile WarioWare in 3D con interfaccia da diretta streaming e chat finta.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0e1d;--panel:#14182e;--line:#272d55;--ink:#f3f5ff;--dim:#a9b0d6;--accent:#9147ff;--accent2:#6a2fd0;--celeste:#7fc8ee}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 Nunito,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#app{position:relative;height:100dvh;max-width:520px;margin:0 auto;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:radial-gradient(120% 60% at 50% 0,#1c2250 0,var(--bg) 70%)}
+#hud{display:flex;align-items:center;gap:8px;padding:8px 10px;background:linear-gradient(#1a1f3d,#12162c);border-bottom:2px solid var(--line)}
+.live{display:flex;align-items:center;gap:5px;background:#e91916;color:#fff;font:12px Bungee,sans-serif;padding:3px 7px;border-radius:5px}
+.live i{width:7px;height:7px;border-radius:50%;background:#fff;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
+#viewers{font-weight:900;font-size:13px;color:#ff8a8a;white-space:nowrap}
+#lives{font-size:17px;letter-spacing:1px;white-space:nowrap}
+#meter{flex:1;height:24px;background:#0a0d1b;border-radius:12px;position:relative;overflow:hidden;border:2px solid var(--line)}
+#meterFill{position:absolute;inset:0 auto 0 0;width:0;background:repeating-linear-gradient(110deg,var(--celeste) 0 12px,#fff 12px 24px);transition:width .5s cubic-bezier(.2,1.6,.4,1);box-shadow:0 0 12px var(--celeste)}
+#meterTxt{position:absolute;inset:0;display:grid;place-items:center;font-weight:900;font-size:12px;color:#fff;text-shadow:0 1px 3px #000,0 0 2px #000}
+#stage{position:relative;flex:1;display:grid;place-items:center;overflow:hidden}
+#wrap{position:relative}
+#wrap canvas{position:absolute;inset:0;display:block;touch-action:none;width:100%;height:100%;border-radius:4px}
+#chat{position:absolute;left:8px;bottom:8px;width:min(64%,260px);font-size:13px;pointer-events:none;display:flex;flex-direction:column;gap:3px;transition:opacity .2s}
+#chat div{background:rgba(14,16,34,.8);border-left:3px solid var(--accent);padding:3px 8px;border-radius:4px 8px 8px 4px;animation:in .25s}
+#chat b{font-weight:900}
+#chat s{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;text-decoration:none;vertical-align:-1px}
+@keyframes in{from{opacity:0;transform:translateX(-10px)}}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;padding:18px 18px 24px;text-align:center;pointer-events:none}
+.screen>*{pointer-events:auto}
+h1{font:clamp(36px,11vw,54px)/.98 Bungee,Impact,sans-serif;margin:0;color:#fff;text-shadow:0 4px 0 var(--accent),0 8px 0 #3b1580,0 12px 24px #000;transform:rotate(-3deg)}
+h1 em{font-style:normal;color:var(--celeste);font-size:.6em;display:block;margin:2px 0}
+h2{font:26px/1.1 Bungee,Impact,sans-serif;margin:0;text-shadow:0 3px 0 #000}
+.sub{color:#fff;margin:8px 0 0;font-weight:900;background:rgba(0,0,0,.45);padding:3px 10px;border-radius:20px;display:inline-block}
+button{font:18px Bungee,Impact,sans-serif;min-height:54px;width:min(100%,320px);border:0;border-radius:16px;background:linear-gradient(#a565ff,var(--accent));color:#fff;box-shadow:0 5px 0 var(--accent2),0 10px 20px rgba(0,0,0,.4);cursor:pointer;text-shadow:0 2px 0 rgba(0,0,0,.3)}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 var(--accent2)}
+button.sec{background:linear-gradient(#323a70,#262d5c);box-shadow:0 5px 0 #151a35,0 10px 20px rgba(0,0,0,.4)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--celeste);outline-offset:3px}
+.card{background:rgba(20,24,46,.96);border:2px solid var(--line);border-radius:18px;padding:18px;width:min(100%,360px);text-align:left;margin:auto 0;box-shadow:0 20px 40px rgba(0,0,0,.5)}
+.card p{margin:.45em 0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;border-bottom:1px solid var(--line)}
+.row:last-of-type{border:0}
+.row input[type=checkbox]{width:26px;height:26px;accent-color:var(--accent)}
+.row input[type=range]{width:50%;accent-color:var(--accent)}
+.small{font-size:13px;color:var(--dim);margin:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.grid button{font-size:13px;min-height:76px;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px;line-height:1.15}
+.grid button span{font-size:26px}
+.grid button.all{grid-column:1/-1;min-height:54px;flex-direction:row;font-size:15px}
+.duo{display:flex;gap:10px;width:min(100%,320px)}
+.duo button{flex:1;width:auto;font-size:15px}
+body.vsMode #lives,body.vsMode #meter{visibility:hidden}
+.col{display:flex;flex-direction:column;gap:10px;align-items:center;width:100%}
+#credit{position:absolute;top:8px;right:10px;font-size:12px;color:var(--dim);pointer-events:none;background:rgba(0,0,0,.4);padding:1px 8px;border-radius:10px}
+#loading{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:12px;background:var(--bg);z-index:5;text-align:center;padding:20px}
+#loadBar{width:220px;height:14px;border-radius:7px;background:#0a0d1b;border:2px solid var(--line);overflow:hidden}
+#loadFill{height:100%;width:0;background:var(--celeste)}
+body.cutMode #chat, body.cutMode #meter { display: none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <span class="live"><i></i>LIVE</span>
+    <span id="viewers">👁 1.204</span>
+    <span id="lives">❤️❤️❤️</span>
+    <div id="meter"><div id="meterFill"></div><div id="meterTxt">Rubino laziale: 0%</div></div>
+  </div>
+  <div id="stage">
+    <div id="wrap">
+      <canvas id="c3"></canvas>
+      <canvas id="cv"></canvas>
+    </div>
+    <div id="chat"></div>
+    <div id="credit">fan game non ufficiale</div>
+
+    <div class="screen" id="menu" style="justify-content:space-between" hidden>
+      <div><h1>Baud<em>vs</em>Rubino</h1><p class="sub">Quanto è laziale Rubino? Dimostralo.</p></div>
+      <div class="col">
+        <div class="duo"><button id="bStory">📖 Storia</button><button id="bPlay">▶ Gioca</button></div>
+        <div class="duo"><button class="sec" id="bPick">🎯 Sfide</button><button class="sec" id="bVs">👥 2 giocatori</button></div>
+        <div class="duo"><button class="sec" id="bHow">Regole</button><button class="sec" id="bSet">Opzioni</button></div>
+        <p class="small" id="bestTxt">Record: 0%. Tocca i personaggi!</p>
+      </div>
+    </div>
+
+    <div class="screen" id="how" hidden>
+      <div class="card">
+        <h2>Come si gioca</h2>
+        <p>Sei GrenBaud. Devi convincere tutta la chat che Rubino è laziale. Lui tifa Roma e sbrocca.</p>
+        <p><b>🧣 La sciarpa:</b> tieni premuto per avvicinarti. Quando compare il punto esclamativo, lascia subito!</p>
+        <p><b>⚽ Il rigore:</b> tocca per tirare quando la mira è lontana da Rubino.</p>
+        <p><b>✍️ Il tatuaggio:</b> tocca solo mentre russa (Zzz). Nel silenzio stai fermo.</p>
+        <p><b>📺 Il telecomando:</b> tocca a sinistra o a destra, dal lato dove Rubino tiene il telecomando. Occhio alle finte!</p>
+        <p><b>🦅 L'aquila:</b> tocca quando l'aquila è sopra la testa di Rubino.</p>
+        <p><b>🎵 Il coro:</b> tocca quando la nota entra nel cerchio, finché non canta "FORZA LAZIO".</p>
+        <p><b>❓ Il quiz:</b> scegli la risposta giusta sulla Lazio. Se la sa, si è tradito!</p>
+        <p><b>👥 2 giocatori:</b> calcetto sulla stessa tastiera. GrenBaud muove con W A S D e tira con Spazio, Rubino muove con le frecce e tira con Invio. Vince chi arriva a 5 gol. Esc per uscire.</p>
+        <p>Ogni sfida vinta fa salire la barra. Al 100% Rubino è laziale ufficiale. Hai 3 vite e il gioco accelera.</p>
+      </div>
+      <button id="bHowBack">Ho capito</button>
+    </div>
+
+    <div class="screen" id="storyScr" hidden>
+      <div class="card" style="text-align:center">
+        <h2>🦅 Il laziale segreto</h2>
+        <p>Una clip del 2009 mostra un bambino in Curva Nord con la faccia di Rubino. GrenBaud apre un'indagine.</p>
+        <p class="small">7 episodi · 5 indizi da trovare · 3 finali. Vinci una sfida al primo colpo per trovare l'indizio.</p>
+        <p class="small" id="storyInfo"></p>
+      </div>
+      <button id="bStoryCont" hidden>Continua</button>
+      <button id="bStoryNew">Nuova indagine</button>
+      <button class="sec" id="bStoryBack">Indietro</button>
+    </div>
+
+    <div class="screen" id="pick" hidden>
+      <div class="card">
+        <h2>Scegli la sfida</h2>
+        <p class="small">Giochi solo quella, a ripetizione, sempre più veloce. Il record vale solo nella partita normale.</p>
+        <div class="grid" id="pickGrid"></div>
+      </div>
+      <button class="sec" id="bPickBack">Indietro</button>
+    </div>
+
+    <div class="screen" id="settings" hidden>
+      <div class="card">
+        <h2>Impostazioni</h2>
+        <label class="row">Effetti sonori <input type="checkbox" id="sSfx"></label>
+        <label class="row">Musica <input type="checkbox" id="sMusic"></label>
+        <label class="row">Volume <input type="range" id="sVol" min="0" max="1" step="0.05"></label>
+        <label class="row">Animazioni ridotte <input type="checkbox" id="sRed"></label>
+        <label class="row">Ombre (più pesante) <input type="checkbox" id="sShadow"></label>
+        <div class="row"><span>Record</span><button class="sec" id="bReset" style="width:auto;padding:0 14px;font-size:14px;min-height:44px">Cancella</button></div>
+      </div>
+      <button id="bSetBack">Fatto</button>
+    </div>
+
+    <div class="screen" id="over" hidden>
+      <h2 id="overTitle">Game over</h2>
+      <p class="sub" id="overTxt"></p>
+      <button id="bAgain">Rigioca</button>
+      <button class="sec" id="bMenu">Menu</button>
+    </div>
+
+    <div id="loading"><h2>Baud vs Rubino</h2><p class="small" id="loadTxt">Carico lo stadio…</p><div id="loadBar"><div id="loadFill"></div></div></div>
+  </div>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const $ = id => document.getElementById(id);
+const W = 360, H = 560, D = Math.PI / 180;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const lerp = (a, b, k) => a + (b - a) * k;
+const cv = $('cv'), ctx = cv.getContext('2d');
+
+/* ================= salvataggio ================= */
+let S = { sfx: true, music: false, vol: 0.7, reduced: false, shadows: true }, best = 0;
+try { const d = JSON.parse(localStorage.getItem('baudrubino') || '{}'); Object.assign(S, d.s || {}); best = d.best || 0; } catch (e) {}
+const save = () => { try { localStorage.setItem('baudrubino', JSON.stringify({ s: S, best })); } catch (e) {} };
+
+/* ================= audio ================= */
+let ac = null, master = null, noiseBuf = null;
+function audio() {
+  if (!ac) {
+    try {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      master = ac.createGain(); master.connect(ac.destination);
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    } catch (e) { ac = null; return; }
+  }
+  if (ac.state === 'suspended') ac.resume();
+  master.gain.value = S.vol;
+}
+function tone(f, d, type = 'square', v = 0.15, f2 = 0, delay = 0) {
+  if (!ac || !S.sfx) return;
+  const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.02);
+}
+function noise(d, v = 0.2, freq = 1200, delay = 0, music = false) {
+  if (!ac || (!S.sfx && !music)) return;
+  const t = ac.currentTime + delay, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq;
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + d + 0.02);
+}
+const SFX = {
+  pop: () => tone(600, 0.12, 'triangle', 0.2, 1200),
+  win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, 'square', 0.1, 0, i * 0.08)),
+  lose: () => { tone(400, 0.5, 'sawtooth', 0.12, 90); noise(0.4, 0.15, 400); },
+  warn: () => { tone(1300, 0.08, 'square', 0.12); tone(1300, 0.08, 'square', 0.12, 0, 0.12); },
+  creak: () => noise(0.25, 0.25, 300),
+  step: () => tone(140, 0.05, 'triangle', 0.1),
+  kick: () => { tone(160, 0.15, 'sine', 0.4, 50); noise(0.1, 0.2, 2000); },
+  goal: () => { noise(1.4, 0.3, 900); SFX.win(); },
+  buzz: () => tone(110, 0.09, 'sawtooth', 0.08, 130),
+  snore: () => noise(0.6, 0.12, 180),
+  go: () => tone(880, 0.1, 'square', 0.12, 1320),
+  tick: () => tone(660, 0.05, 'square', 0.08),
+  whoosh: () => noise(0.3, 0.12, 2500),
+  yell: () => { tone(300, 0.25, 'sawtooth', 0.1, 520); tone(320, 0.3, 'square', 0.06, 200, 0.2); },
+};
+let mStep = 0;
+const MEL = [392, 392, 440, 392, 523, 494, 0, 0, 392, 392, 440, 392, 587, 523, 0, 0];
+setInterval(() => {
+  if (!ac || !S.music || ac.state !== 'running') return;
+  const n = MEL[mStep % 16];
+  if (n) { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = 'triangle'; o.frequency.value = n; g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.22); }
+  if (mStep % 4 === 0) noise(0.08, 0.15, 150, 0, true);
+  if (mStep % 4 === 2) noise(0.05, 0.08, 3000, 0, true);
+  mStep++;
+}, 190);
+
+/* ================= chat, spettatori, HUD ================= */
+const USERS = ['pandoro_93', 'curvanord_bot', 'sbrocco_fan', 'zio_gigi', 'kebab_king', 'nonna_twitch', 'mod_stanco', 'er_pupone_fake', 'biancoceleste4ever', 'lurker_pro'];
+const UCOL = ['#ff7eb6', '#7fc8ee', '#f3b93c', '#3ddc84', '#c792ea', '#ff9e64'];
+const CH = {
+  start: ['STA PER INIZIARE', 'Rubino non sa niente KEKW', 'forza lazio rubino 🦅', 'NASCONDITI', 'ora è in 3D LMAO'],
+  win: ['KEKW', 'si è tradito!!', 'FORZA LAZIO RUBINO', 'laziale confermato', 'clip it', 'GG baud', 'LMAOOO'],
+  lose: ['BECCATO', 'è finita', 'scappa baud', 'F', 'NON SO LAZIALE cit.', 'ha visto tutto KEKW'],
+  over: ['GG', 'Rubino 1 - Baud 0', 'rigioca dai'],
+  champ: ['RUBINO LAZIALE UFFICIALE', '🦅🦅🦅', 'storico', 'clippate tutto'],
+};
+function chat(kind) {
+  const el = $('chat'), d = document.createElement('div'), u = pick(USERS), b = document.createElement('b'), s = document.createElement('s');
+  const c = UCOL[u.length % UCOL.length]; b.style.color = c; s.style.background = c; b.textContent = u + ': ';
+  d.append(s, b, document.createTextNode(pick(CH[kind]))); el.append(d);
+  while (el.children.length > 3) el.firstChild.remove();
+}
+let viewers = 1204;
+setInterval(() => { viewers = Math.max(800, viewers + Math.round(rnd(-25, 30))); $('viewers').textContent = '👁 ' + viewers.toLocaleString('it-IT'); }, 2000);
+let lives = 3, laz = 0, round = 0;
+function hud() {
+  $('lives').textContent = '❤️'.repeat(lives) + '🖤'.repeat(3 - lives);
+  $('meterFill').style.width = laz + '%';
+  $('meterTxt').textContent = (typeof ST !== 'undefined' && ST.on ? '📁 Dossier laziale: ' : '🦅 Rubino laziale: ') + laz + '%';
+  $('bestTxt').textContent = 'Record: ' + best + '%. Tocca i personaggi!';
+}
+
+/* ================= disegno 2D (sovrapposto e texture) ================= */
+function rr(g, x, y, w, h, r, fill, stroke) { g.beginPath(); g.roundRect(x, y, w, h, r); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = 3; g.stroke(); } }
+function grad(g, x0, y0, x1, y1, stops) { const q = g.createLinearGradient(x0, y0, x1, y1); stops.forEach((c, i) => q.addColorStop(i / (stops.length - 1), c)); return q; }
+function bubble(x, y, txt, col = '#fff', ink = '#0c1020', size = 18, tail = true) {
+  ctx.font = size + 'px Bungee, Impact'; const w = ctx.measureText(txt).width + 24;
+  const bx = Math.max(6, Math.min(W - w - 6, x - w / 2));
+  y = Math.max(size + 20, y);
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.roundRect(bx + 3, y - size - 11, w, size + 18, 14); ctx.fill();
+  ctx.fillStyle = col; ctx.strokeStyle = '#0c1020'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(bx, y - size - 14, w, size + 18, 14); ctx.fill(); ctx.stroke();
+  if (tail) { const tx = Math.max(bx + 14, Math.min(bx + w - 14, x)); ctx.beginPath(); ctx.moveTo(tx - 8, y + 3); ctx.lineTo(tx, y + 16); ctx.lineTo(tx + 8, y + 3); ctx.fill(); ctx.stroke(); ctx.fillRect(tx - 7, y - 1, 14, 5); }
+  ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.fillText(txt, bx + w / 2, y - 6);
+}
+function bigText(txt, y, col, size = 40, rot = 0, sc = 1) {
+  ctx.save(); ctx.translate(W / 2, y); ctx.rotate(rot); ctx.scale(sc, sc);
+  ctx.font = size + 'px Bungee, Impact'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+  ctx.lineWidth = 10; ctx.strokeStyle = '#0c1020'; ctx.strokeText(txt, 0, 0);
+  ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillText(txt, 0, 5);
+  ctx.fillStyle = col; ctx.fillText(txt, 0, 0); ctx.restore();
+}
+function timerBar(frac) {
+  rr(ctx, 10, 10, W - 20, 12, 6, 'rgba(0,0,0,.55)');
+  if (frac > 0) rr(ctx, 12, 12, (W - 24) * frac, 8, 4, frac > 0.3 ? '#3ddc84' : (Math.floor(performance.now() / 120) % 2 ? '#ff4d5e' : '#ffb3ba'));
+}
+let parts = [];
+function burst(x, y, cols, n = 30, spd = 260) {
+  if (S.reduced) n = Math.round(n / 3);
+  for (let i = 0; i < n; i++) { const a = rnd(0, Math.PI * 2), v = rnd(spd * 0.3, spd); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, g: 500, life: rnd(0.8, 1.5), c: pick(cols), s: rnd(4, 9), r: rnd(0, 6), k: 'rect' }); }
+}
+function zzz(x, y) { parts.push({ x, y, vx: rnd(10, 25), vy: -35, g: 0, life: 1.6, c: '#c9d6ff', s: 16, r: 0, k: 'z' }); }
+function stepParts(dt) { for (const p of parts) { p.life -= dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += dt * 6; } parts = parts.filter(p => p.life > 0); }
+function drawParts() {
+  for (const p of parts) {
+    ctx.save(); ctx.globalAlpha = Math.min(1, p.life * 1.5); ctx.translate(p.x, p.y);
+    if (p.k === 'rect') { ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); }
+    else { ctx.font = p.s + 'px Bungee'; ctx.fillStyle = p.c; ctx.fillText('z', 0, 0); }
+    ctx.restore();
+  }
+}
+
+// texture da canvas
+function canvasTex(w, h, draw, repeat) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); draw(g, w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
+  t.userData = { g, w, h, draw };
+  return t;
+}
+function speckle(g, w, h, base, dots, n, rmin, rmax) { g.fillStyle = base; g.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { g.fillStyle = pick(dots); g.beginPath(); g.arc(Math.random() * w, Math.random() * h, rnd(rmin, rmax), 0, 7); g.fill(); } }
+function romeSkyline(g, w, h, night, time = 0) {
+  g.fillStyle = night ? grad(g, 0, 0, 0, h, ['#0b1030', '#26305e']) : grad(g, 0, 0, 0, h, ['#ff9e64', '#ffd08a', '#ffe9c2']); g.fillRect(0, 0, w, h);
+  if (night) { for (let i = 0; i < 30; i++) { g.fillStyle = '#fff'; g.fillRect((i * 47) % w, (i * 29) % (h * 0.5), 2, 2); } g.fillStyle = '#fff6d0'; g.beginPath(); g.arc(w * 0.75, h * 0.2, h * 0.1, 0, 7); g.fill(); }
+  else { g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(w * 0.68, h * 0.55, h * 0.13, 0, 7); g.fill(); }
+  const base = h, sil = night ? '#141836' : '#a4563d', s = h / 100;
+  g.fillStyle = sil; g.beginPath(); g.moveTo(w * 0.04, base); g.lineTo(w * 0.04, base - 34 * s); g.quadraticCurveTo(w * 0.25, base - 46 * s, w * 0.46, base - 30 * s); g.lineTo(w * 0.46, base); g.fill();
+  g.fillStyle = night ? '#2c3570' : '#ffd08a';
+  for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) g.fillRect(w * 0.07 + i * w * 0.064, base - 30 * s + r * 10 * s, w * 0.03, 6 * s);
+  g.fillStyle = sil; g.beginPath(); g.arc(w * 0.8, base - 22 * s, 20 * s, Math.PI, 0); g.fill(); g.fillRect(w * 0.8 - 3 * s, base - 52 * s, 6 * s, 12 * s); g.fillRect(w * 0.66, base - 22 * s, w * 0.3, 22 * s);
+  for (let i = 0; i < 4; i++) g.fillRect(w * 0.5 + i * w * 0.04, base - (14 + (i % 2) * 10) * s, w * 0.035, 30 * s);
+  g.fillStyle = night ? '#2b2540' : '#e9dcc4'; g.fillRect(w / 2 - 4, 0, 8, h); g.fillRect(0, h / 2 - 4, w, 8);
+  g.lineWidth = 16; g.strokeStyle = night ? '#2b2540' : '#e9dcc4'; g.strokeRect(0, 0, w, h);
+}
+function tvMatch(g, w, h, time) {
+  g.fillStyle = '#2e8b3a'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#34a043'; for (let i = 0; i < w; i += 24) g.fillRect(i, 0, 12, h);
+  g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2; g.strokeRect(6, 6, w - 12, h - 12); g.beginPath(); g.moveTo(w / 2, 6); g.lineTo(w / 2, h - 6); g.stroke(); g.beginPath(); g.arc(w / 2, h / 2, 16, 0, 7); g.stroke();
+  for (let i = 0; i < 10; i++) {
+    const px = w / 2 + Math.sin(time * (0.8 + i * 0.13) + i) * w * 0.38, py = h / 2 + Math.cos(time * (0.6 + i * 0.1) + i * 2) * h * 0.32;
+    g.fillStyle = i < 5 ? '#f3b93c' : '#7fc8ee'; g.beginPath(); g.arc(px, py, 5, 0, 7); g.fill();
+  }
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(w / 2 + Math.sin(time * 1.3) * w * 0.35, h / 2 + Math.sin(time * 1.9) * h * 0.3, 3.5, 0, 7); g.fill();
+  rr(g, 8, 8, 110, 24, 4, 'rgba(0,0,0,.75)');
+  g.font = '16px Bungee, Impact'; g.textAlign = 'left'; g.fillStyle = '#f3b93c'; g.fillText('ROM 1', 14, 27); g.fillStyle = '#7fc8ee'; g.fillText('0 LAZ', 66, 27);
+}
+function tvLazio(g, w, h, t) {
+  for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#ffffff' : '#7fc8ee'; g.fillRect(((i * w / 8 + t * 60) % (w * 1.25)) - w / 8, 0, w / 8 + 1, h); }
+  g.fillStyle = 'rgba(12,16,40,.55)'; g.fillRect(0, h * 0.28, w, h * 0.46);
+  g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '26px Bungee, Impact'; g.fillText('HIGHLIGHTS', w / 2, h * 0.47);
+  g.fillStyle = Math.floor(t * 4) % 2 ? '#7fc8ee' : '#ffffff'; g.font = '34px Bungee, Impact'; g.fillText('LAZIO 🦅', w / 2, h * 0.68);
+}
+function tries(miss, max) { for (let i = 0; i < max; i++) { const x = 26 + i * 26; ctx.fillStyle = i < miss ? '#ff4d5e' : 'rgba(255,255,255,.25)'; ctx.beginPath(); ctx.arc(x, 44, 9, 0, 7); ctx.fill(); if (i < miss) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x - 4, 40); ctx.lineTo(x + 4, 48); ctx.moveTo(x + 4, 40); ctx.lineTo(x - 4, 48); ctx.stroke(); } } }
+function wrapText(txt, x, y, maxW, lh) {
+  const words = txt.split(' '); let line = '';
+  for (const w of words) { const test = line ? line + ' ' + w : w; if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); line = w; y += lh; } else line = test; }
+  ctx.fillText(line, x, y);
+}
+function stripes(g, w, h, a, b, n, vertical) { for (let i = 0; i < n; i++) { g.fillStyle = i % 2 ? b : a; if (vertical) g.fillRect(i * w / n, 0, w / n + 1, h); else g.fillRect(0, i * h / n, w, h / n + 1); } }
+
+/* ================= Three.js base ================= */
+const c3 = $('c3');
+const renderer = new THREE.WebGLRenderer({ canvas: c3, antialias: true });
+renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio || 1));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const camera = new THREE.PerspectiveCamera(38, W / H, 0.1, 200);
+const ramp = new THREE.DataTexture(new Uint8Array([90, 175, 255]), 3, 1, THREE.RedFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+const toon = (color, extra = {}) => new THREE.MeshToonMaterial({ color, gradientMap: ramp, ...extra });
+function mk(geo, mat, x = 0, y = 0, z = 0, opts = {}) {
+  const m = new THREE.Mesh(geo, typeof mat === 'object' && mat.isMaterial ? mat : toon(mat));
+  m.position.set(x, y, z);
+  if (opts.rx) m.rotation.x = opts.rx; if (opts.ry) m.rotation.y = opts.ry; if (opts.rz) m.rotation.z = opts.rz;
+  m.castShadow = !!opts.cast; m.receiveShadow = opts.recv !== false;
+  return m;
+}
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+function pl(c, i, d, x, y, z, decay = 2) { const l = new THREE.PointLight(c, i, d, decay); l.position.set(x, y, z); return l; }
+function toScreen(v) { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H }; }
+
+/* ================= personaggi ================= */
+const TEX = {
+  cap_g: () => canvasTex(256, 256, (g, w, h) => { speckle(g, w, h, '#6b5436', ['#495f3f', '#3a2c1d', '#8a7350'], 70, 12, 26); }),
+  cap_r: () => canvasTex(256, 256, (g, w, h) => speckle(g, w, h, '#121214', ['#6cd425', '#8ef040', '#4fa81a'], 260, 0.8, 2)),
+  brim_r: () => canvasTex(256, 256, (g, w, h) => speckle(g, w, h, '#101012', ['#6cd425', '#8ef040'], 260, 1, 3)),
+  pant_g: () => canvasTex(128, 128, (g, w, h) => speckle(g, w, h, '#d8cfb4', ['#b8b09a', '#c9c0a6', '#a29a84'], 90, 3, 8)),
+};
+const KEYS = ['armL', 'armR', 'browL', 'browR', 'pupL', 'pupR', 'eyeL', 'eyeR', 'shutL', 'shutR', 'happyAL', 'happyBL', 'happyAR', 'happyBR', 'm_flat', 'm_laugh', 'm_teeth', 'm_o', 'm_angry', 'steam0', 'steam1', 'steam2', 'sweat', 'handL', 'handR'];
+const OUTL = new THREE.MeshBasicMaterial({ color: 0x14121c });
+class Char {
+  constructor(gltf, pre, skinName) {
+    this.obj = new THREE.Group(); this.root = gltf.scene; this.obj.add(this.root);
+    const cache = {};
+    this.root.traverse(o => {
+      if (!o.isMesh) return;
+      const m = o.material, name = m.name;
+      if (name === 'outline') { o.material = OUTL; o.castShadow = false; return; }
+      if (!cache[name]) {
+        const t = TEX[name] ? TEX[name]() : null;
+        cache[name] = toon(t ? 0xffffff : m.color.clone(), t ? { map: t } : {});
+      }
+      o.material = cache[name]; o.castShadow = true; o.receiveShadow = false;
+    });
+    this.skin = cache[skinName]; this.skinCol = this.skin.color.clone();
+    this.p = {}; for (const k of KEYS) this.p[k] = this.root.getObjectByName(pre + k);
+    this.base = {}; for (const k of ['browL', 'browR', 'pupL', 'pupR']) this.base[k] = this.p[k].position.clone();
+    for (const s of ['armL', 'armR']) this.p[s].rotation.order = 'ZYX';
+    this.pose('normale'); this.name = '';
+  }
+  reset() {
+    const p = this.p;
+    for (const k of ['shutL', 'shutR', 'happyAL', 'happyBL', 'happyAR', 'happyBR', 'm_laugh', 'm_teeth', 'm_o', 'm_angry', 'steam0', 'steam1', 'steam2', 'sweat']) p[k].visible = false;
+    for (const k of ['eyeL', 'eyeR', 'pupL', 'pupR', 'm_flat']) p[k].visible = true;
+    for (const k of ['browL', 'browR', 'pupL', 'pupR']) { p[k].position.copy(this.base[k]); }
+    p.browL.rotation.set(0, 0, 0); p.browR.rotation.set(0, 0, 0);
+    this.arms(12, 0); this.root.rotation.set(0, 0, 0); this.root.position.set(0, 0, 0); this.skin.color.copy(this.skinCol);
+    for (let i = 0; i < 3; i++) p['steam' + i].scale.setScalar(1);
+  }
+  arms(out, fwd) { this.out = out; this.fwd = fwd; this.p.armL.rotation.set(-fwd * D, 0, out * D); this.p.armR.rotation.set(-fwd * D, 0, -out * D); }
+  brows(a, lift = 0) { const p = this.p; p.browL.rotation.z = -a * D; p.browR.rotation.z = a * D; p.browL.position.y = this.base.browL.y + lift; p.browR.position.y = this.base.browR.y + lift; }
+  mouth(k) { const p = this.p; p.m_flat.visible = k === 'flat'; p.m_laugh.visible = p.m_teeth.visible = k === 'laugh'; p.m_o.visible = k === 'o'; p.m_angry.visible = k === 'angry'; }
+  eyes(k) { const p = this.p; for (const s of 'LR') { const o = k === 'open'; p['eye' + s].visible = p['pup' + s].visible = o; p['shut' + s].visible = k === 'shut'; p['happyA' + s].visible = p['happyB' + s].visible = k === 'happy'; } }
+  look(dx, dy) { for (const s of 'LR') { this.p['pup' + s].position.x = this.base['pup' + s].x + dx; this.p['pup' + s].position.y = this.base['pup' + s].y + dy; } }
+  pose(n) {
+    if (n === this.name) return; this.name = n; this.reset();
+    const P = {
+      normale: () => {},
+      ride: () => { this.eyes('happy'); this.mouth('laugh'); this.brows(-12, 0.05); this.arms(25, 35); },
+      furtivo: () => { this.brows(18); this.look(0.05, 0); this.arms(20, 75); this.root.rotation.y = -28 * D; },
+      beccato: () => { this.brows(-20, 0.08); this.mouth('o'); this.arms(150, 0); this.p.sweat.visible = true; this.look(0, 0.02); },
+      arrabbiato: () => { this.brows(28, -0.04); this.mouth('angry'); this.arms(135, 0); for (let i = 0; i < 3; i++) this.p['steam' + i].visible = true; this.skin.color.setRGB(0.95, 0.17, 0.12); },
+      sospetto: () => { this.brows(20); this.p.browL.rotation.z = 10 * D; this.p.browL.position.y += 0.06; this.look(-0.05, 0); },
+      esulta: () => { this.eyes('happy'); this.mouth('laugh'); this.brows(-15, 0.06); this.arms(160, 0); },
+      dorme: () => { this.eyes('shut'); this.mouth('o'); this.brows(-5); },
+      tuffo: () => { this.brows(22); this.mouth('angry'); this.arms(105, 0); },
+      calcia: () => { this.brows(15); this.arms(40, -30); },
+      tiene: () => { this.brows(12); this.look(0.04, 0); },
+    };
+    (P[n] || P.normale)();
+  }
+  // animazioni continue
+  tick(t, dt) {
+    const n = this.name, p = this.p;
+    if (S.reduced) return;
+    if (n === 'arrabbiato') { const w = Math.sin(t * 30) * 12; p.armL.rotation.z = (135 + w) * D; p.armR.rotation.z = -(135 - w) * D; for (let i = 0; i < 3; i++) p['steam' + i].scale.setScalar(1 + 0.25 * Math.sin(t * 12 + i * 2)); }
+    else if (n === 'esulta') { const w = Math.sin(t * 14) * 15; p.armL.rotation.z = (155 + w) * D; p.armR.rotation.z = -(155 + w) * D; }
+    else if (n === 'ride') { this.root.rotation.z = Math.sin(t * 18) * 0.04; }
+    else if (n === 'beccato') { this.root.position.x = Math.sin(t * 40) * 0.03; }
+    else if (n === 'normale' || n === 'sospetto') { p.armL.rotation.z = (12 + Math.sin(t * 2) * 3) * D; p.armR.rotation.z = -(12 + Math.sin(t * 2) * 3) * D; }
+  }
+  head() { return this.obj.localToWorld(new THREE.Vector3(0, 3.55, 0)); }
+}
+let G = null, R = null;
+
+/* ================= scene ================= */
+function lights(scene, { hemi = [0xbcd0ff, 0x553322, 1.4], sun = [0xffffff, 2.2, 4, 9, 7], extra } = {}) {
+  scene.add(new THREE.HemisphereLight(hemi[0], hemi[1], hemi[2]));
+  const d = new THREE.DirectionalLight(sun[0], sun[1]); d.position.set(sun[2], sun[3], sun[4]); d.castShadow = true;
+  d.shadow.mapSize.set(1024, 1024); const sc = d.shadow.camera; sc.left = -8; sc.right = 8; sc.top = 8; sc.bottom = -4; sc.near = 1; sc.far = 40; d.shadow.bias = -0.0008;
+  scene.add(d); scene.userData.sun = d;
+  if (extra) extra.forEach(l => scene.add(l));
+}
+function scarfTex() { return canvasTex(256, 32, (g, w, h) => { stripes(g, w, h, '#7fc8ee', '#ffffff', 10, true); g.strokeStyle = '#0c1020'; g.lineWidth = 3; g.strokeRect(0, 0, w, h); }); }
+function makeScarfHeld() { const t = scarfTex(); return mk(box(1.8, 0.26, 0.06), toon(0xffffff, { map: t }), 0, 0, 0, { cast: true }); }
+function makeScarfWorn() {
+  const g = new THREE.Group(), t = scarfTex(); t.wrapS = THREE.RepeatWrapping; t.repeat.set(3, 1);
+  const m = toon(0xffffff, { map: t });
+  g.add(mk(new THREE.TorusGeometry(0.78, 0.17, 10, 32), m, 0, 0, 0.08, { rx: Math.PI / 2 - 0.26, cast: true }));
+  g.add(mk(box(0.3, 1.0, 0.1), toon(0xffffff, { map: scarfTex() }), -0.24, -0.62, 0.86, { rz: 0.1, rx: -0.1, cast: true }));
+  g.add(mk(box(0.3, 0.85, 0.1), toon(0xffffff, { map: scarfTex() }), 0.18, -0.55, 0.88, { rz: -0.12, rx: -0.1, cast: true }));
+  return g;
+}
+
+// ---- salotto
+const PHOTO_AR = [0, 359 / 602, 318 / 436, 314 / 299, 262 / 265, 298 / 295];
+const photoLoader = new THREE.TextureLoader();
+function photoFrame(s, n, x, y, z, h) {
+  const w = h * PHOTO_AR[n], b = 0.14;
+  const tex = photoLoader.load('foto' + n + '.jpg'); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  s.add(mk(box(w + b * 2, h + b * 2, 0.14), toon(0xb8862f), x, y, z, { cast: true }));
+  s.add(mk(box(w + 0.06, h + 0.06, 0.15), toon(0x3a2412), x, y, z + 0.005));
+  s.add(mk(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }), x, y, z + 0.085));
+  const lamp = mk(box(w * 0.6, 0.08, 0.18), toon(0x222226), x, y + h / 2 + b + 0.06, z + 0.12); s.add(lamp);
+}
+function buildRoom() {
+  const s = new THREE.Scene(); s.background = new THREE.Color(0x2b2f5c);
+  lights(s, { hemi: [0xc8d4ff, 0x6b4a33, 1.5], sun: [0xfff1dd, 2.0, -3, 9, 8], extra: [pl(0xffa860, 25, 12, -2.3, 4.5, -3)] });
+  const wood = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#7a5236'; g.fillRect(0, 0, w, h); for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#6e4a30' : '#84593b'; g.fillRect(0, i * 32, w, 30); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect((i * 97) % w, i * 32, 3, 30); } }, [4, 3]);
+  s.add(mk(new THREE.PlaneGeometry(20, 14), toon(0xffffff, { map: wood }), 0, 0, 1, { rx: -Math.PI / 2 }));
+  const wall = canvasTex(128, 128, (g, w, h) => stripes(g, w, h, '#454b8c', '#4d5498', 8, true), [8, 4]);
+  s.add(mk(new THREE.PlaneGeometry(20, 10), toon(0xffffff, { map: wall }), 0, 5, -4.5));
+  s.add(mk(box(20, 0.4, 0.2), 0x5b3b25, 0, 0.2, -4.4));
+  // finestra con Roma
+  const win = canvasTex(260, 200, (g, w, h) => romeSkyline(g, w, h, false));
+  s.add(mk(box(2.3, 1.85, 0.12), 0xe9dcc4, -2.05, 4.05, -4.44));
+  s.add(mk(new THREE.PlaneGeometry(2.1, 1.65), new THREE.MeshBasicMaterial({ map: win }), -2.05, 4.05, -4.36));
+  // TV con partita
+  const tv = canvasTex(320, 190, (g, w, h) => tvMatch(g, w, h, 0));
+  s.add(mk(box(2.9, 1.8, 0.16), 0x0d0d12, 1.35, 4.0, -4.4, { cast: true }));
+  s.add(mk(new THREE.PlaneGeometry(2.7, 1.6), new THREE.MeshBasicMaterial({ map: tv }), 1.35, 4.0, -4.3));
+  s.userData.tv = tv;
+  // quadri con le foto
+  [[1, -3.58], [2, -2.22], [4, -0.58], [5, 1.27], [3, 3.16]].forEach(([n, x]) => photoFrame(s, n, x, 6.05, -4.4, 1.4));
+  // mobile TV e sciarpa giallorossa
+  s.add(mk(box(3.2, 0.9, 0.9), 0x6b4a33, 1.35, 0.45, -4.0, { cast: true }));
+  const gr = canvasTex(256, 32, (g, w, h) => stripes(g, w, h, '#8e1f2f', '#f3b93c', 10, true));
+  s.add(mk(box(2.6, 0.32, 0.05), toon(0xffffff, { map: gr }), 1.35, 3.25, -4.38));
+  // tappeto
+  s.add(mk(new THREE.CylinderGeometry(2.1, 2.1, 0.04, 40), 0x8e1f2f, 1.2, 0.02, -0.3));
+  s.add(mk(new THREE.TorusGeometry(1.85, 0.06, 6, 40), 0xf3b93c, 1.2, 0.05, -0.3, { rx: Math.PI / 2 }));
+  // pianta e lampada
+  s.add(mk(new THREE.CylinderGeometry(0.35, 0.28, 0.7, 16), 0xc0703a, -3.1, 0.35, -3.4, { cast: true }));
+  for (let i = 0; i < 6; i++) s.add(mk(new THREE.SphereGeometry(0.42, 12, 8), 0x3f9e4d, -3.1 + Math.sin(i * 2) * 0.35, 1.0 + i * 0.25, -3.4 + Math.cos(i * 2) * 0.2, { cast: true }));
+  s.add(mk(new THREE.CylinderGeometry(0.04, 0.04, 3, 8), 0x333333, 3.2, 1.5, -3.6));
+  s.add(mk(new THREE.ConeGeometry(0.45, 0.6, 16, 1, true), toon(0xf3d27a, { side: THREE.DoubleSide, emissive: 0x806020 }), 3.2, 3.1, -3.6));
+  s.userData.cam = { pos: new THREE.Vector3(-0.2, 4.6, 15.5), look: new THREE.Vector3(-0.2, 1.7, -1) };
+  s.userData.tick = t => { const g = tv.userData.g; if (s.userData.tvLazio) tvLazio(g, 320, 190, t); else tvMatch(g, 320, 190, t); tv.needsUpdate = true; };
+  // telecomando
+  const rem = new THREE.Group();
+  rem.add(mk(box(0.22, 0.1, 0.62), new THREE.MeshBasicMaterial({ color: 0xe8ecf4 }), 0, 0, 0, { cast: true }));
+  rem.add(mk(new THREE.CylinderGeometry(0.04, 0.04, 0.04, 10), new THREE.MeshBasicMaterial({ color: 0xff3344 }), 0, 0.05, 0.2));
+  for (let i = 0; i < 3; i++) rem.add(mk(box(0.12, 0.03, 0.05), 0x666677, 0, 0.05, -0.05 - i * 0.1));
+  s.userData.remote = rem;
+  return s;
+}
+
+// ---- stadio
+function buildStadium() {
+  const s = new THREE.Scene(); s.background = new THREE.Color(0x070b22); s.fog = new THREE.Fog(0x070b22, 25, 60);
+  lights(s, { hemi: [0x9fb4ff, 0x1d4a22, 1.3], sun: [0xffffff, 2.4, 3, 12, 10] });
+  const grass = canvasTex(256, 256, (g, w, h) => { stripes(g, w, h, '#2c8f3a', '#34a245', 8, false); }, [1, 6]);
+  s.add(mk(new THREE.PlaneGeometry(60, 60), toon(0xffffff, { map: grass }), 0, 0, 0, { rx: -Math.PI / 2 }));
+  const white = toon(0xffffff), line = (w, d, x, z) => s.add(mk(box(w, 0.02, d), white, x, 0.01, z));
+  line(40, 0.12, 0, -6); line(16, 0.12, 0, 4); line(0.12, 10, -8, -1); line(0.12, 10, 8, -1); line(8, 0.12, 0, -2.6); line(0.12, 3.4, -4, -4.3); line(0.12, 3.4, 4, -4.3);
+  s.add(mk(new THREE.CylinderGeometry(0.15, 0.15, 0.02, 16), white, 0, 0.012, 4.6));
+  // porta
+  const post = new THREE.CylinderGeometry(0.11, 0.11, 4.2, 12);
+  s.add(mk(post, white, -4.3, 2.1, -6, { cast: true })); s.add(mk(post, white, 4.3, 2.1, -6, { cast: true }));
+  s.add(mk(new THREE.CylinderGeometry(0.11, 0.11, 8.82, 12), white, 0, 4.2, -6, { rz: Math.PI / 2, cast: true }));
+  const net = canvasTex(64, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 3; g.strokeRect(0, 0, w, h); }, [22, 10]);
+  const netM = new THREE.MeshBasicMaterial({ map: net, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  s.add(mk(new THREE.PlaneGeometry(8.6, 4.2), netM, 0, 2.1, -7.6));
+  s.add(mk(new THREE.PlaneGeometry(8.6, 1.6), netM, 0, 4.2, -6.8, { rx: Math.PI / 2 }));
+  for (const x of [-4.3, 4.3]) s.add(mk(new THREE.PlaneGeometry(1.6, 4.2), netM, x, 2.1, -6.8, { ry: Math.PI / 2 }));
+  // cartellone led
+  const led = canvasTex(1024, 48, (g, w, h) => { g.fillStyle = '#0a0a14'; g.fillRect(0, 0, w, h); g.font = '30px Bungee, Impact'; g.fillStyle = '#b07cff'; g.fillText('LIVE SU TWITCH • BAUD VS RUBINO • FORZA LAZIO RUBINO •', 10, 36); }, [2, 1]);
+  s.add(mk(box(36, 0.9, 0.2), new THREE.MeshBasicMaterial({ map: led }), 0, 0.45, -10));
+  // tribune
+  const stand = toon(0x1a2150);
+  for (let r = 0; r < 5; r++) s.add(mk(box(44, 1, 1.4), stand, 0, 0.5 + r * 1.0, -12 - r * 1.4));
+  const N = 5 * 70, crowd = new THREE.InstancedMesh(new THREE.SphereGeometry(0.32, 8, 6), toon(0xffffff), N);
+  const cols = [], base = [], m4 = new THREE.Matrix4(), col = new THREE.Color();
+  let k = 0;
+  for (let r = 0; r < 5; r++) for (let i = 0; i < 70; i++) {
+    const x = -21 + i * 0.6 + (r % 2) * 0.3, y = 1.35 + r * 1.0, z = -12 - r * 1.4;
+    base.push([x, y, z]); m4.makeTranslation(x, y, z); crowd.setMatrixAt(k, m4);
+    col.set(x < 0 ? (i % 3 ? '#7fc8ee' : '#ffffff') : (i % 3 ? '#b01c34' : '#f3b93c')); crowd.setColorAt(k, col); k++;
+  }
+  s.add(crowd);
+  // riflettori
+  for (const x of [-15, 15]) {
+    s.add(mk(new THREE.CylinderGeometry(0.2, 0.25, 14, 8), 0x555566, x, 7, -15));
+    s.add(mk(box(3, 1.4, 0.4), new THREE.MeshBasicMaterial({ color: 0xfffbe0 }), x, 14, -14.8));
+    const sp = new THREE.SpotLight(0xfff6dd, 300, 50, 0.6, 0.6); sp.position.set(x, 14, -14); sp.target.position.set(0, 0, -2); s.add(sp, sp.target);
+  }
+  // bandiere
+  const flags = [];
+  for (const [x, a, b] of [[-6, '#7fc8ee', '#ffffff'], [6, '#b01c34', '#f3b93c']]) {
+    const tex = canvasTex(64, 40, (g, w, h) => stripes(g, w, h, a, b, 2, true));
+    const geo = new THREE.PlaneGeometry(2, 1.2, 8, 1), fl = mk(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }), x + 1, 7.4, -17.5);
+    s.add(mk(new THREE.CylinderGeometry(0.05, 0.05, 3, 6), 0xdddddd, x, 6.6, -17.5)); s.add(fl); flags.push(fl);
+  }
+  // pallone
+  const ballTex = canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#5fb2e0'; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(i * 24 + 10, 18 + (i % 2) * 28, 8, 0, 7); g.fill(); } });
+  const ball = mk(new THREE.SphereGeometry(0.33, 20, 14), toon(0xffffff, { map: ballTex }), 0, 0.33, 4.6, { cast: true });
+  s.add(ball); s.userData.ball = ball;
+  // aquila
+  const eagle = new THREE.Group(), brown = toon(0x6b4423), wh = toon(0xffffff), cel = toon(0x7fc8ee);
+  eagle.add(mk(new THREE.SphereGeometry(0.5, 16, 12), brown, 0, 0, 0, { cast: true })); eagle.children[0].scale.set(1, 0.8, 1.4);
+  eagle.add(mk(new THREE.SphereGeometry(0.34, 16, 12), wh, 0, 0.35, 0.62, { cast: true }));
+  eagle.add(mk(new THREE.ConeGeometry(0.11, 0.32, 10), toon(0xf3b93c), 0, 0.3, 1.0, { rx: Math.PI / 2 }));
+  for (const x of [-0.14, 0.14]) eagle.add(mk(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: 0x111111 }), x, 0.45, 0.9));
+  eagle.add(mk(box(0.5, 0.08, 0.5), wh, 0, 0, -0.85, { cast: true }));
+  const wing = s2 => { const p = new THREE.Group(); p.position.set(s2 * 0.35, 0.15, 0); const w = mk(box(1.5, 0.08, 0.65), brown, s2 * 0.75, 0, 0, { cast: true }); const tip = mk(box(0.45, 0.09, 0.66), cel, s2 * 1.3, 0, 0); p.add(w, tip); eagle.add(p); return p; };
+  const wl = wing(1), wr = wing(-1);
+  eagle.visible = false; s.add(eagle); s.userData.eagle = { g: eagle, wl, wr };
+  const ret = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 32), new THREE.MeshBasicMaterial({ color: 0x7fc8ee, depthTest: false, transparent: true }));
+  ret.renderOrder = 10; s.add(ret); s.userData.ret = ret;
+  s.userData.cam = { pos: new THREE.Vector3(0, 4.4, 17.5), look: new THREE.Vector3(0, 1.5, -6) };
+  s.userData.tick = t => {
+    led.offset.x = (t * 0.05) % 1;
+    if (!S.reduced) {
+      for (let i = 0; i < N; i++) { const [x, y, z] = base[i]; m4.makeTranslation(x, y + Math.max(0, Math.sin(t * 8 + i * 0.7)) * 0.25, z); crowd.setMatrixAt(i, m4); }
+      crowd.instanceMatrix.needsUpdate = true;
+      flags.forEach((f, j) => { const p = f.geometry.attributes.position; for (let v = 0; v < p.count; v++) { const x = p.getX(v); p.setZ(v, Math.sin(t * 5 + x * 2 + j) * 0.15 * (x + 1)); } p.needsUpdate = true; });
+    }
+  };
+  return s;
+}
+
+// ---- stanza di notte
+function buildNight() {
+  const s = new THREE.Scene(); s.background = new THREE.Color(0x0c0f26);
+  lights(s, { hemi: [0x7a8ce0, 0x2a1830, 1.5], sun: [0x9fb4ff, 1.1, 4, 8, 6], extra: [pl(0xffb870, 40, 14, -3.4, 3.4, -1.5, 1.6)] });
+  s.add(mk(new THREE.PlaneGeometry(20, 14), 0x2a1f2a, 0, 0, 1, { rx: -Math.PI / 2 }));
+  s.add(mk(new THREE.PlaneGeometry(20, 10), 0x1b2050, 0, 5, -4));
+  const win = canvasTex(220, 160, (g, w, h) => romeSkyline(g, w, h, true));
+  s.add(mk(box(2.4, 1.8, 0.1), 0x2b2540, 2.3, 4.7, -3.95));
+  s.add(mk(new THREE.PlaneGeometry(2.2, 1.6), new THREE.MeshBasicMaterial({ map: win }), 2.3, 4.7, -3.88));
+  // lampada
+  s.add(mk(new THREE.CylinderGeometry(0.05, 0.05, 3.1, 8), 0x3a2f2a, -3.4, 1.55, -1.5));
+  s.add(mk(new THREE.ConeGeometry(0.5, 0.6, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd98a, side: THREE.DoubleSide }), -3.4, 3.35, -1.5));
+  // divano
+  const sof = toon(0x5c3878), sof2 = toon(0x4b2d63);
+  s.add(mk(box(6.4, 0.9, 1.9), sof, 0, 0.45, -1.4, { cast: true }));
+  s.add(mk(box(6.4, 1.6, 0.5), sof2, 0, 1.25, -2.35, { cast: true }));
+  s.add(mk(box(0.55, 1.4, 1.9), sof2, -3.2, 0.7, -1.4, { cast: true })); s.add(mk(box(0.55, 1.4, 1.9), sof2, 3.2, 0.7, -1.4, { cast: true }));
+  const gr = canvasTex(64, 64, (g, w, h) => stripes(g, w, h, '#8e1f2f', '#f3b93c', 6, false));
+  s.add(mk(box(2.0, 0.12, 1.6), toon(0xffffff, { map: gr }), 1.3, 0.96, -1.2));
+  s.add(mk(new THREE.CylinderGeometry(2.4, 2.4, 0.03, 40), 0x3a2050, 0, 0.02, 0.6));
+  s.userData.cam = { pos: new THREE.Vector3(0.3, 4.6, 15), look: new THREE.Vector3(0.3, 1.0, -1) };
+  return s;
+}
+
+// ---- cucina di Nonna Gina (Trastevere)
+function buildKitchen() {
+  const s = new THREE.Scene(); s.background = new THREE.Color(0x2e2118);
+  lights(s, { hemi: [0xfff0d8, 0x6b4a33, 1.6], sun: [0xfff1dd, 2.0, -3, 9, 8], extra: [pl(0xffc070, 30, 12, 2, 5, -2)] });
+  const tiles = canvasTex(128, 128, (g, w, h) => { for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = (x + y) % 2 ? '#e9e1cf' : '#b9a98a'; g.fillRect(x * 32, y * 32, 32, 32); } }, [8, 6]);
+  s.add(mk(new THREE.PlaneGeometry(20, 14), toon(0xffffff, { map: tiles }), 0, 0, 1, { rx: -Math.PI / 2 }));
+  s.add(mk(new THREE.PlaneGeometry(20, 10), 0xf1d29a, 0, 5, -4.5));
+  const wallTiles = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.fillStyle = '#9fd3ee'; g.fillRect(0, 0, 32, 32); g.fillRect(32, 32, 32, 32); }, [24, 3]);
+  s.add(mk(new THREE.PlaneGeometry(20, 2.6), toon(0xffffff, { map: wallTiles }), 0, 1.3, -4.45));
+  // finestra su Trastevere
+  const win = canvasTex(260, 200, (g, w, h) => romeSkyline(g, w, h, false));
+  s.add(mk(box(2.3, 1.85, 0.12), 0x8a5a2b, -2.2, 4.4, -4.44)); s.add(mk(new THREE.PlaneGeometry(2.1, 1.65), new THREE.MeshBasicMaterial({ map: win }), -2.2, 4.4, -4.36));
+  // gagliardetto della Lazio
+  const pen = canvasTex(128, 160, (g, w, h) => { g.fillStyle = '#7fc8ee'; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); g.lineTo(w / 2, h); g.fill(); g.fillStyle = '#fff'; g.font = '22px Bungee, Impact'; g.textAlign = 'center'; g.fillText('S.S.', w / 2, 40); g.fillText('LAZIO', w / 2, 66); g.font = '34px serif'; g.fillText('🦅', w / 2, 112); });
+  s.add(mk(new THREE.PlaneGeometry(1.0, 1.25), new THREE.MeshBasicMaterial({ map: pen, transparent: true }), 0.6, 5.0, -4.4));
+  // foto "1974"
+  const ph = canvasTex(160, 120, (g, w, h) => { g.fillStyle = '#d9c9a3'; g.fillRect(0, 0, w, h); g.fillStyle = '#7fc8ee'; for (let i = 0; i < 14; i++) { g.beginPath(); g.arc(10 + i * 11, 40 + (i % 2) * 8, 6, 0, 7); g.fill(); } g.fillStyle = '#5a4a3a'; g.font = '18px Bungee, Impact'; g.textAlign = 'center'; g.fillText('1974', w / 2, 100); });
+  s.add(mk(box(1.3, 1.0, 0.08), 0x5a3a1a, 2.4, 4.7, -4.42)); s.add(mk(new THREE.PlaneGeometry(1.15, 0.86), new THREE.MeshBasicMaterial({ map: ph }), 2.4, 4.7, -4.37));
+  // fornelli e pentola di sugo
+  s.add(mk(box(2.2, 1.9, 1.2), 0xeeeeee, 4.1, 0.95, -3.6, { cast: true }));
+  s.add(mk(new THREE.CylinderGeometry(0.5, 0.45, 0.6, 20), 0xb01c34, 3.8, 2.2, -3.6, { cast: true }));
+  s.add(mk(new THREE.CylinderGeometry(0.46, 0.46, 0.05, 20), 0xc83a22, 3.8, 2.48, -3.6));
+  // tavolo con tovaglia a quadri
+  const cloth = canvasTex(64, 64, (g, w, h) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? '#ffffff' : '#c8283c'; g.fillRect(x * 8, y * 8, 8, 8); } }, [3, 2]);
+  s.add(mk(box(3.2, 0.14, 1.6), toon(0xffffff, { map: cloth }), -3.4, 1.55, -2.2, { cast: true }));
+  for (const [x, z] of [[-4.8, -1.6], [-2.0, -1.6], [-4.8, -2.8], [-2.0, -2.8]]) s.add(mk(new THREE.CylinderGeometry(0.07, 0.07, 1.5, 8), 0x6b4423, x, 0.75, z));
+  s.userData.cam = { pos: new THREE.Vector3(-0.2, 4.4, 15), look: new THREE.Vector3(-0.2, 1.8, -1) };
+  return s;
+}
+
+// ---- studio VS
+function buildStudio() {
+  const s = new THREE.Scene();
+  const bg = canvasTex(360, 560, (g, w, h) => {
+    g.fillStyle = '#9147ff'; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); g.lineTo(w, 230); g.lineTo(0, 330); g.fill();
+    g.fillStyle = '#a3182f'; g.beginPath(); g.moveTo(0, 330); g.lineTo(w, 230); g.lineTo(w, h); g.lineTo(0, h); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.07)'; for (let i = -10; i < 20; i++) { g.beginPath(); g.moveTo(i * 40, 0); g.lineTo(i * 40 + 20, 0); g.lineTo(i * 40 - 180, h); g.lineTo(i * 40 - 200, h); g.fill(); }
+  });
+  s.background = bg;
+  lights(s, { hemi: [0xffffff, 0x442266, 1.6], sun: [0xffffff, 2.2, 2, 8, 9] });
+  s.add(mk(new THREE.CylinderGeometry(4.2, 4.4, 0.4, 48), 0x1a1d3a, 0, -0.2, 0));
+  s.add(mk(new THREE.TorusGeometry(4.25, 0.06, 6, 60), new THREE.MeshBasicMaterial({ color: 0x7fc8ee }), 0, 0.01, 0, { rx: Math.PI / 2 }));
+  s.userData.cam = { pos: new THREE.Vector3(0, 3.0, 11), look: new THREE.Vector3(0, 2.4, 0) };
+  return s;
+}
+
+/* ---------- campo per la modalità 2 giocatori ---------- */
+const AX = 5.2, AZ = 8.4, GW = 1.9, GH = 2.3, PR = 0.8, BR = 0.36;
+function buildArena() {
+  const s = new THREE.Scene(); s.background = new THREE.Color(0x070b22); s.fog = new THREE.Fog(0x070b22, 45, 90);
+  lights(s, { hemi: [0x9fb4ff, 0x1d4a22, 1.4], sun: [0xffffff, 2.3, 4, 16, 9] });
+  const sc = s.userData.sun.shadow.camera; sc.left = -11; sc.right = 11; sc.top = 13; sc.bottom = -13; sc.far = 50; sc.updateProjectionMatrix();
+  const grass = canvasTex(256, 256, (g, w, h) => stripes(g, w, h, '#2c8f3a', '#34a245', 10, false), [1, 1]);
+  const field = mk(new THREE.PlaneGeometry(AX * 2 + 3, AZ * 2 + 4), toon(0xffffff, { map: grass }), 0, 0, 0, { rx: -Math.PI / 2 }); field.receiveShadow = true; s.add(field);
+  s.add(mk(new THREE.PlaneGeometry(80, 80), 0x0d1a12, 0, -0.02, 0, { rx: -Math.PI / 2 }));
+  const white = new THREE.MeshBasicMaterial({ color: 0xf2f6ff }), line = (w, d, x, z) => s.add(mk(box(w, 0.02, d), white, x, 0.012, z));
+  line(AX * 2, 0.1, 0, -AZ); line(AX * 2, 0.1, 0, AZ); line(0.1, AZ * 2, -AX, 0); line(0.1, AZ * 2, AX, 0); line(AX * 2, 0.1, 0, 0);
+  for (const z of [-1, 1]) { line(GW * 2 + 2.4, 0.1, 0, z * (AZ - 2.2)); line(0.1, 2.2, -(GW + 1.2), z * (AZ - 1.1)); line(0.1, 2.2, GW + 1.2, z * (AZ - 1.1)); }
+  s.add(mk(new THREE.RingGeometry(1.5, 1.6, 40), white, 0, 0.014, 0, { rx: -Math.PI / 2 }));
+  // sponde con led
+  const led = canvasTex(1024, 48, (g, w, h) => { g.fillStyle = '#0a0a14'; g.fillRect(0, 0, w, h); g.font = '30px Bungee, Impact'; g.fillStyle = '#b07cff'; g.fillText('BAUD VS RUBINO • 1 CONTRO 1 • LIVE SU TWITCH •', 10, 36); }, [1, 1]);
+  const ledM = new THREE.MeshBasicMaterial({ map: led });
+  for (const x of [-1, 1]) s.add(mk(box(0.25, 0.6, AZ * 2 + 0.5), ledM, x * (AX + 0.15), 0.3, 0));
+  for (const z of [-1, 1]) for (const x of [-1, 1]) s.add(mk(box(AX - GW, 0.6, 0.25), ledM, x * (GW + (AX - GW) / 2), 0.3, z * (AZ + 0.15)));
+  // porte
+  const netTex = canvasTex(64, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 3; g.strokeRect(0, 0, w, h); }, [8, 4]);
+  const post = new THREE.CylinderGeometry(0.09, 0.09, GH, 10);
+  for (const z of [-1, 1]) {
+    const col = z < 0 ? 0xf3b93c : 0x7fc8ee, pm = toon(0xffffff), zz = z * AZ;
+    s.add(mk(post, pm, -GW, GH / 2, zz, { cast: true })); s.add(mk(post, pm, GW, GH / 2, zz, { cast: true }));
+    s.add(mk(new THREE.CylinderGeometry(0.09, 0.09, GW * 2 + 0.18, 10), pm, 0, GH, zz, { rz: Math.PI / 2, cast: true }));
+    const nm = new THREE.MeshBasicMaterial({ map: netTex, color: col, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+    s.add(mk(new THREE.PlaneGeometry(GW * 2, GH), nm, 0, GH / 2, zz + z * 1.1));
+    s.add(mk(new THREE.PlaneGeometry(GW * 2, 1.1), nm, 0, GH, zz + z * 0.55, { rx: Math.PI / 2 }));
+    for (const x of [-GW, GW]) s.add(mk(new THREE.PlaneGeometry(1.1, GH), nm, x, GH / 2, zz + z * 0.55, { ry: Math.PI / 2 }));
+  }
+  // tribune ai lati: a sinistra tifosi biancocelesti, a destra giallorossi
+  const N = 2 * 3 * 34, crowd = new THREE.InstancedMesh(new THREE.SphereGeometry(0.34, 8, 6), toon(0xffffff), N), base = [], m4 = new THREE.Matrix4(), col = new THREE.Color();
+  let k = 0;
+  for (const side of [-1, 1]) for (let r = 0; r < 3; r++) {
+    s.add(mk(box(1.2, 1, AZ * 2 + 4), 0x1a2150, side * (AX + 1.6 + r * 1.2), 0.5 + r * 0.9, 0));
+    for (let i = 0; i < 34; i++) {
+      const x = side * (AX + 1.6 + r * 1.2), y = 1.35 + r * 0.9, z = -AZ - 1.5 + i * ((AZ * 2 + 3) / 33);
+      base.push([x, y, z]); m4.makeTranslation(x, y, z); crowd.setMatrixAt(k, m4);
+      col.set(side < 0 ? (i % 3 ? '#7fc8ee' : '#ffffff') : (i % 3 ? '#b01c34' : '#f3b93c')); crowd.setColorAt(k, col); k++;
+    }
+  }
+  s.add(crowd);
+  s.userData.tick = t => { if (S.reduced) return; for (let i = 0; i < N; i++) { const [x, y, z] = base[i]; m4.makeTranslation(x, y + Math.max(0, Math.sin(t * 6 + i * 1.7)) * 0.2, z); crowd.setMatrixAt(i, m4); } crowd.instanceMatrix.needsUpdate = true; };
+  // pallone
+  const ballTex = canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#5fb2e0'; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(i * 24 + 10, 18 + (i % 2) * 28, 8, 0, 7); g.fill(); } });
+  const ball = mk(new THREE.SphereGeometry(BR, 20, 14), toon(0xffffff, { map: ballTex }), 0, BR, 0, { cast: true }); s.add(ball); s.userData.ball = ball;
+  const shadowDot = mk(new THREE.CircleGeometry(BR, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 }), 0, 0.02, 0, { rx: -Math.PI / 2 }); s.add(shadowDot); s.userData.ballShadow = shadowDot;
+  s.userData.cam = { pos: new THREE.Vector3(0, 21, 15.5), look: new THREE.Vector3(0, 0, -0.4) };
+  return s;
+}
+
+let SC = {};
+function place(C, scene, x, y, z, yaw = 0) { scene.add(C.obj); C.obj.position.set(x, y, z); C.obj.rotation.set(0, yaw, 0); C.root.position.set(0, 0, 0); C.root.rotation.z = 0; }
+
+/* ================= MICRO-SFIDE ================= */
+const MICRO = [
+  { // 1. sciarpa
+    title: 'METTIGLI LA SCIARPA!', hint: 'Tieni premuto. Lascia quando si gira!', icon: '🧣', name: 'La sciarpa', scene: 'room',
+    init(sp) {
+      this.p = 0; this.t = 0; this.lim = 7.5 / Math.sqrt(sp); this.sp = sp; this.ph = 'watch'; this.pt = 1 + Math.random() * 1.4 / sp; this.held = false; this.res = null; this.stepT = 0;
+      const s = SC.room; place(R, s, 1.3, 0, -0.6, Math.PI); place(G, s, -2.3, 0, 0.9, Math.PI / 2); R.pose('normale'); G.pose('furtivo'); this.yaw = Math.PI;
+      if (!this.held3) { this.held3 = makeScarfHeld(); this.worn = makeScarfWorn(); }
+      G.obj.add(this.held3); this.held3.position.set(0, 1.2, 1.1); this.held3.rotation.set(0.2, Math.PI / 2, 0);
+      R.obj.add(this.worn); this.worn.position.set(0, 1.86, 0); this.worn.visible = false; this.held3.visible = true;
+    },
+    update(dt) {
+      this.t += dt; this.pt -= dt;
+      if (this.ph === 'watch' && this.pt <= 0) { this.ph = 'warn'; this.pt = Math.max(0.38, 0.6 / Math.sqrt(this.sp)); SFX.warn(); SFX.creak(); }
+      else if (this.ph === 'warn' && this.pt <= 0) { this.ph = 'look'; this.pt = 0.9 + Math.random() * 0.5; SFX.whoosh(); }
+      else if (this.ph === 'look' && this.pt <= 0) { this.ph = 'watch'; this.pt = 0.7 + Math.random() * 1.6 / this.sp; }
+      if (this.held) {
+        if (this.ph === 'look' && this.yaw < 1.2) { return this.res = 'lose'; }
+        this.p += dt * 0.42 * this.sp; this.stepT -= dt;
+        if (this.stepT <= 0) { SFX.step(); this.stepT = 0.22; }
+        if (this.p >= 1) { const h = toScreen(R.head()); burst(h.x, h.y + 60, ['#7fc8ee', '#fff']); return this.res = 'win'; }
+      }
+      if (this.t >= this.lim) this.res = 'lose';
+    },
+    render(t, dt) {
+      const target = this.res === 'lose' || this.ph === 'look' ? -0.55 : this.res === 'win' ? Math.PI : Math.PI;
+      this.yaw = lerp(this.yaw, target, Math.min(1, dt * 14));
+      R.obj.rotation.y = this.yaw;
+      R.pose(this.res === 'lose' ? 'arrabbiato' : this.ph === 'look' || this.yaw < 2 ? 'sospetto' : this.res === 'win' ? 'normale' : 'normale');
+      if (this.ph === 'warn') R.obj.position.x = 1.3 + Math.sin(t * 60) * 0.03; else R.obj.position.x = 1.3;
+      const gx = -2.3 + Math.min(1, this.p) * 2.4, bob = this.held && !this.res ? Math.abs(Math.sin(t * 14)) * 0.18 : 0;
+      G.obj.position.set(gx, bob, 0.9);
+      G.pose(this.res === 'lose' ? 'beccato' : this.res === 'win' ? 'ride' : 'furtivo');
+      if (this.res === 'lose') G.obj.rotation.y = 0;
+      this.held3.visible = this.res !== 'win'; this.worn.visible = this.res === 'win';
+      // overlay
+      const h = toScreen(R.head());
+      if (this.ph === 'warn' && !this.res) bubble(h.x, h.y - 6, '!?', '#ff4d5e', '#fff', 30);
+      rr(ctx, 20, 515, 320, 20, 10, 'rgba(0,0,0,.55)');
+      if (this.p > 0) rr(ctx, 22, 517, 316 * Math.min(1, this.p), 16, 8, grad(ctx, 22, 0, 338, 0, ['#7fc8ee', '#ffffff']));
+      ctx.font = '18px serif'; ctx.textAlign = 'center'; ctx.fillText('🧣', 22 + 316 * Math.min(1, this.p), 531);
+      timerBar(1 - this.t / this.lim);
+      if (!this.held && this.ph !== 'look' && !this.res) bubble(W / 2, 470, 'TIENI PREMUTO', '#9147ff', '#fff', 16, false);
+    },
+    leave() { G.obj.remove(this.held3); R.obj.remove(this.worn); },
+    down() { this.held = true; }, up() { this.held = false; },
+  },
+  { // 2. rigore
+    title: 'TIRA IL RIGORE!', hint: 'Tocca quando la mira è lontana da Rubino', icon: '⚽', name: 'Il rigore', scene: 'stadium',
+    init(sp) {
+      this.t = 0; this.lim = 5.5; this.sp = sp; this.ad = 1; this.aspd = 5.2 * sp; this.rx = 0; this.rv = (Math.random() < .5 ? -1 : 1) * 2.1 * sp;
+      this.ball = null; this.res = null; this.dive = 0; this.ax = rnd(-3.6, 3.6); this.turnT = 0.6;
+      const s = SC.stadium; place(R, s, 0, 0, -5.4, 0); place(G, s, -2.4, 0, 5.4, Math.PI * 0.85); R.pose('normale'); G.pose('normale');
+      s.userData.ball.position.set(0, 0.33, 4.6); s.userData.ret.visible = true;
+    },
+    update(dt) {
+      this.t += dt; this.turnT -= dt;
+      if (this.turnT <= 0) { this.turnT = 0.4 + Math.random() * 0.8; if (Math.random() < .5) this.rv *= -1; }
+      if (!this.dive) { this.rx += this.rv * dt; if (this.rx < -3 || this.rx > 3) { this.rv *= -1; this.rx = Math.max(-3, Math.min(3, this.rx)); } }
+      if (!this.ball) {
+        this.ax += this.ad * this.aspd * dt; if (this.ax < -3.8 || this.ax > 3.8) { this.ad *= -1; this.ax = Math.max(-3.8, Math.min(3.8, this.ax)); }
+        if (this.t >= this.lim) this.res = 'lose';
+      } else {
+        const b = this.ball; b.k += dt / 0.45;
+        if (!this.dive && b.k > 0.35 && Math.abs(b.tx - this.rx) < 2.9) this.dive = Math.sign(b.tx - this.rx) || 1;
+        if (this.dive) this.rx += this.dive * 7.9 * dt;
+        if (b.k >= 1 && !this.res) {
+          const saved = Math.abs(b.tx - this.rx) < 1.45;
+          this.res = saved ? 'lose' : 'win';
+          if (!saved) { SFX.goal(); const p = toScreen(new THREE.Vector3(b.tx, 1.6, -6)); burst(p.x, p.y, ['#7fc8ee', '#fff', '#9147ff'], 50, 320); }
+        }
+      }
+    },
+    render(t, dt) {
+      const s = SC.stadium, ball = s.userData.ball, ret = s.userData.ret;
+      R.obj.position.x = this.rx;
+      const tilt = this.dive ? -this.dive * Math.min(1.25, (this.ball?.k || 0) * 2.2) : 0;
+      R.obj.rotation.z = tilt; R.obj.position.y = this.dive ? Math.sin(Math.min(1, this.ball.k) * Math.PI) * 0.6 : 0;
+      R.pose(this.res === 'win' ? 'arrabbiato' : this.res === 'lose' ? 'esulta' : this.dive ? 'tuffo' : 'normale');
+      G.pose(this.res === 'win' ? 'ride' : this.res === 'lose' ? 'beccato' : this.ball ? 'calcia' : 'normale');
+      ret.visible = !this.ball; ret.position.set(this.ax, 1.7, -5.7); ret.scale.setScalar(1 + Math.sin(t * 10) * 0.1); ret.lookAt(camera.position);
+      if (this.ball) {
+        const k = Math.min(1, this.ball.k);
+        ball.position.set(lerp(0, this.ball.tx, k), lerp(0.33, 1.7, k) + Math.sin(k * Math.PI) * 1.6, lerp(4.6, -5.8, k));
+        ball.rotation.x -= dt * 25;
+        if (this.res === 'win') ball.position.z = -6.8;
+      }
+      if (this.res === 'win') bigText('GOL!!!', 120, '#7fc8ee', 54, -0.08);
+      if (this.res === 'lose') bigText('PARATA', 120, '#f3b93c', 42, 0.06);
+      timerBar(this.ball ? 1 : 1 - this.t / this.lim);
+    },
+    leave() { R.obj.rotation.z = 0; R.obj.position.y = 0; },
+    down() { if (!this.ball && !this.res) { this.ball = { tx: this.ax, k: 0 }; SFX.kick(); } }, up() {},
+  },
+  { // 3. tatuaggio
+    title: 'FAGLI IL TATUAGGIO!', hint: 'Tocca mentre russa. Nel silenzio, fermo!', icon: '✍️', name: 'Il tatuaggio', scene: 'night',
+    init(sp) {
+      this.t = 0; this.sp = sp; this.n = 0; this.need = 10; this.lim = 6 + 4 / sp; this.ph = 'zzz'; this.pt = 1.3 / Math.sqrt(sp); this.res = null; this.grace = 0; this.zT = 0; this.buzzT = 0;
+      const s = SC.night; place(R, s, 1.4, 1.55, -1.2, 0); R.obj.rotation.z = Math.PI / 2; place(G, s, 2.7, 0, 1.3, -Math.PI / 2 + 0.4); R.pose('dorme'); G.pose('furtivo');
+    },
+    update(dt) {
+      this.t += dt; this.pt -= dt; this.grace -= dt; this.buzzT -= dt;
+      if (this.pt <= 0) {
+        if (this.ph === 'zzz') { this.ph = 'quiet'; this.pt = (0.6 + Math.random() * 0.9) / Math.sqrt(this.sp); this.grace = 0.12; }
+        else { this.ph = 'zzz'; this.pt = (0.9 + Math.random() * 0.8) / Math.sqrt(this.sp); SFX.snore(); }
+      }
+      if (this.ph === 'zzz' && !this.res) { this.zT -= dt; if (this.zT <= 0) { const h = toScreen(R.head()); zzz(h.x, h.y); this.zT = 0.35; } }
+      if (this.t >= this.lim && !this.res) this.res = 'lose';
+    },
+    render(t, dt) {
+      if (this.res === 'lose') { R.obj.rotation.z = lerp(R.obj.rotation.z, 0, Math.min(1, dt * 10)); R.obj.position.y = lerp(R.obj.position.y, 0.9, Math.min(1, dt * 10)); R.pose('arrabbiato'); }
+      else { R.obj.rotation.z = Math.PI / 2; R.obj.position.y = 1.55 + (this.ph === 'zzz' && !S.reduced ? Math.sin(t * 4) * 0.04 : 0); R.pose('dorme'); }
+      G.pose(this.res === 'lose' ? 'beccato' : this.res === 'win' ? 'ride' : 'furtivo');
+      G.obj.position.y = this.buzzT > 0 ? 0.04 : 0;
+      // zoom coscia
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.roundRect(34, 46, 300, 112, 56); ctx.fill();
+      ctx.fillStyle = grad(ctx, 0, 40, 0, 150, ['#f6d0b4', '#e2ad8d']); ctx.strokeStyle = '#0c1020'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.roundRect(30, 40, 300, 112, 56); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.beginPath(); ctx.ellipse(120, 62, 70, 9, 0, 0, 7); ctx.fill();
+      const word = 'FORZALAZIO'.slice(0, this.n).replace(/^(FORZA)/, '$1 ');
+      ctx.font = '34px Bungee, Impact'; ctx.textAlign = 'center'; ctx.fillStyle = '#1b3a8a';
+      const jit = this.buzzT > 0 ? rnd(-1.5, 1.5) : 0; ctx.fillText(word, 180 + jit, 110 + jit);
+      ctx.restore();
+      rr(ctx, 110, 152, 140, 22, 11, 'rgba(0,0,0,.6)');
+      ctx.font = '12px Nunito'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText('🔍 coscia di Rubino', 180, 167);
+      if (!this.res) {
+        const hh = toScreen(R.head());
+        if (this.ph === 'zzz') bubble(hh.x + 50, hh.y - 40 - Math.sin(t * 3) * 6, 'Zzz... ORA!', '#3ddc84', '#0c1020', 20);
+        else bubble(hh.x + 50, hh.y - 40, 'SILENZIO. FERMO!', '#ff4d5e', '#fff', 16);
+      }
+      timerBar(1 - this.t / this.lim);
+    },
+    leave() { R.obj.rotation.z = 0; },
+    down() {
+      if (this.res) return;
+      if (this.ph === 'quiet' && this.grace <= 0) { this.res = 'lose'; return; }
+      this.n++; SFX.buzz(); this.buzzT = 0.12;
+      if (this.n >= this.need) { this.res = 'win'; burst(180, 100, ['#1b3a8a', '#7fc8ee', '#fff'], 40); }
+    }, up() {},
+  },
+  { // 4. telecomando
+    title: 'RUBA IL TELECOMANDO!', hint: 'Tocca il lato dove ha il telecomando', icon: '📺', name: 'Il telecomando', scene: 'room',
+    cam: { pos: new THREE.Vector3(-0.2, 4.4, 15.5), look: new THREE.Vector3(-0.2, 1.8, -1) },
+    init(sp) {
+      this.t = 0; this.sp = sp; this.lim = 6.5 / Math.sqrt(sp); this.res = null; this.side = Math.random() < .5 ? -1 : 1;
+      this.swT = rnd(0.5, 1) / sp; this.fake = 0; this.fakeSide = 1; this.lunge = null; this.miss = 0; this.missT = 0;
+      const s = SC.room; s.userData.tvLazio = false; place(R, s, 0.8, 0, 0.2, 0); place(G, s, -1.5, 0, 2.6, 2.27);
+      R.pose('tiene'); G.pose('furtivo'); this.rem = s.userData.remote; this.attach();
+    },
+    attach() { const h = this.side > 0 ? R.p.handL : R.p.handR; h.parent.add(this.rem); this.rem.position.copy(h.position); this.rem.position.y -= 0.1; this.rem.position.z += 0.25; this.rem.rotation.set(0, 0, 0); this.rem.scale.setScalar(1.4); },
+    update(dt) {
+      this.t += dt; this.missT -= dt; this.fake -= dt;
+      if (this.res) return;
+      this.swT -= dt;
+      if (this.swT <= 0 && !this.lunge) {
+        if (Math.random() < 0.3) { this.fake = 0.35; this.fakeSide = -this.side; this.swT = rnd(0.4, 0.9) / this.sp; }
+        else { this.side *= -1; this.attach(); SFX.whoosh(); this.swT = rnd(0.45, 1.0) / this.sp; }
+      }
+      const L = this.lunge;
+      if (L) {
+        L.k += dt / 0.26;
+        if (L.dodge && !L.done && L.k > 0.4 && this.side === L.side) { this.side *= -1; this.attach(); L.done = true; SFX.whoosh(); }
+        if (L.k >= 1) {
+          if (this.side === L.side) { this.res = 'win'; G.p.handL.parent.add(this.rem); this.rem.position.copy(G.p.handL.position); this.rem.position.z += 0.25; SC.room.userData.tvLazio = true; }
+          else { this.miss++; this.lunge = null; this.missT = 0.6; SFX.lose(); if (this.miss >= 2) this.res = 'lose'; }
+        }
+      }
+      if (this.t >= this.lim && !this.res) this.res = 'lose';
+    },
+    render(t, dt) {
+      if (this.res === 'win') R.pose('arrabbiato');
+      else if (this.res === 'lose') R.pose('esulta');
+      else {
+        R.pose('tiene');
+        const set = (s, out, fwd) => { const a = s > 0 ? R.p.armL : R.p.armR; a.rotation.set(-fwd * D, 0, s * out * D); };
+        set(this.side, 78, 55);
+        const wig = this.fake > 0 && !S.reduced ? Math.sin(t * 40) * 15 : 0;
+        set(-this.side, this.fake > 0 ? 55 + wig : 14, this.fake > 0 ? 40 : 0);
+      }
+      const start = new THREE.Vector3(-1.5, 0, 2.6);
+      if (this.lunge || this.res === 'win') {
+        const L = this.lunge, side = L ? L.side : this.side, k = this.res === 'win' ? 1 : Math.sin(Math.min(1, L.k) * Math.PI);
+        const tgt = new THREE.Vector3(0.8 + side * 1.3, 0, 1.6);
+        G.obj.position.lerpVectors(start, tgt, k);
+      } else G.obj.position.copy(start);
+      G.pose(this.res === 'win' ? 'ride' : this.res === 'lose' || this.missT > 0 ? 'beccato' : 'furtivo');
+      // overlay
+      if (!this.res) {
+        ctx.globalAlpha = 0.85;
+        rr(ctx, 14, 470, 150, 46, 14, 'rgba(12,16,32,.7)', '#7fc8ee'); rr(ctx, 196, 470, 150, 46, 14, 'rgba(12,16,32,.7)', '#7fc8ee');
+        ctx.font = '18px Bungee'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText('◀ SINISTRA', 89, 500); ctx.fillText('DESTRA ▶', 271, 500);
+        ctx.globalAlpha = 1;
+      }
+      tries(this.miss, 2);
+      if (this.missT > 0 && !this.res) { const h = toScreen(R.head()); bubble(h.x, h.y - 6, 'TROPPO LENTO!', '#fff', '#0c1020', 15); }
+      timerBar(1 - this.t / this.lim);
+    },
+    leave() { if (this.rem.parent) this.rem.parent.remove(this.rem); },
+    down(x) { if (this.res || this.lunge) return; const side = x < W / 2 ? -1 : 1; this.lunge = { side, k: 0, dodge: Math.random() < Math.min(0.45, 0.15 * this.sp) }; SFX.step(); }, up() {},
+  },
+  { // 5. aquila
+    title: 'ATTERRA SULLA TESTA!', hint: 'Tocca quando l\'aquila è sopra Rubino', icon: '🦅', name: 'L\'aquila', scene: 'stadium',
+    cam: { pos: new THREE.Vector3(0, 5.2, 15), look: new THREE.Vector3(0, 2.8, 1) },
+    init(sp) {
+      this.t = 0; this.sp = sp; this.lim = 5.5; this.res = null; this.rx = rnd(-1.5, 1.5); this.rv = (Math.random() < .5 ? -1 : 1) * 1.8 * sp;
+      this.ex = -2.6; this.ev = 3.6 * sp; this.dive = null; this.turnT = 0.5;
+      const s = SC.stadium; place(R, s, this.rx, 0, 1.5, 0); place(G, s, -3.4, 0, 5, 0.6); R.pose('normale'); G.pose('ride');
+      s.userData.ret.visible = false; this.E = s.userData.eagle; this.E.g.visible = true;
+    },
+    update(dt) {
+      this.t += dt; this.turnT -= dt;
+      if (this.res === 'win') return;
+      if (this.turnT <= 0) { this.turnT = rnd(0.3, 0.9); if (Math.random() < .5) this.rv *= -1; }
+      this.rx += this.rv * dt; if (Math.abs(this.rx) > 2.3) { this.rv *= -1; this.rx = Math.sign(this.rx) * 2.3; }
+      if (!this.dive) {
+        this.ex += this.ev * dt; if (Math.abs(this.ex) > 2.6) { this.ev *= -1; this.ex = Math.sign(this.ex) * 2.6; }
+        if (this.t >= this.lim && !this.res) this.res = 'lose';
+      } else if (!this.res) {
+        this.dive.k += dt / 0.5;
+        if (this.dive.k >= 1) {
+          if (Math.abs(this.ex - this.rx) < 0.85) { this.res = 'win'; SFX.goal(); const h = toScreen(R.head()); burst(h.x, h.y, ['#7fc8ee', '#fff', '#6b4423'], 40); }
+          else { this.res = 'lose'; }
+        }
+      }
+    },
+    render(t, dt) {
+      const e = this.E.g, flap = Math.sin(t * (this.dive ? 6 : 14)) * 0.6;
+      this.E.wl.rotation.z = flap; this.E.wr.rotation.z = -flap;
+      R.obj.position.x = this.rx;
+      if (!this.res) { R.obj.position.y = S.reduced ? 0 : Math.abs(Math.sin(t * 12)) * 0.15; R.obj.rotation.y = Math.sign(this.rv) * 0.5; R.pose('beccato'); }
+      else { R.obj.position.y = 0; R.obj.rotation.y = 0; R.pose(this.res === 'win' ? 'arrabbiato' : 'esulta'); }
+      if (this.res === 'win') { e.position.set(this.rx, 3.85, 1.5); e.rotation.set(0, 0, 0); }
+      else if (this.dive) { const k = Math.min(1, this.dive.k); e.position.set(this.ex, lerp(6.0, this.res === 'lose' ? 0.4 : 3.85, k * k), 1.5); e.rotation.set(0.9 * k, 0, 0); }
+      else { e.position.set(this.ex, 6.0 + Math.sin(t * 3) * 0.2, 1.5); e.rotation.set(0, Math.sign(this.ev) * Math.PI / 2, 0); }
+      G.pose(this.res === 'lose' ? 'beccato' : 'ride');
+      if (!this.dive && !this.res) {
+        const a = toScreen(e.position), b = toScreen(new THREE.Vector3(this.ex, 0, 1.5));
+        ctx.setLineDash([6, 8]); ctx.strokeStyle = 'rgba(127,200,238,.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(a.x, a.y + 20); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
+      }
+      if (this.res === 'win') bigText('IN TESTA!', 130, '#7fc8ee', 46, -0.06);
+      if (this.res === 'lose') bigText('MANCATO', 130, '#f3b93c', 40, 0.05);
+      timerBar(this.dive ? 1 : 1 - this.t / this.lim);
+    },
+    leave() { this.E.g.visible = false; R.obj.position.y = 0; R.obj.rotation.y = 0; },
+    down() { if (!this.dive && !this.res) { this.dive = { k: 0 }; SFX.whoosh(); } }, up() {},
+  },
+  { // 6. coro
+    title: 'FALLO CANTARE!', hint: 'Tocca quando la nota entra nel cerchio', icon: '🎵', name: 'Il coro', scene: 'stadium', noChat: true,
+    cam: { pos: new THREE.Vector3(-0.4, 4.4, 16.5), look: new THREE.Vector3(-0.4, 1.6, 1.5) },
+    init(sp) {
+      this.t = 0; this.sp = sp; this.res = null; this.hits = 0; this.miss = 0; this.need = 5; this.singT = 0; this.badT = 0;
+      const beat = 0.62 / Math.sqrt(sp); this.travel = 1.3 / Math.sqrt(sp);
+      this.notes = Array.from({ length: 7 }, (_, i) => ({ time: 1.0 + i * beat * (i % 3 === 2 ? 1.5 : 1), done: false, hit: false }));
+      const s = SC.stadium; place(R, s, 0.9, 0, 2, -0.15); place(G, s, -1.9, 0, 2.6, 0.5); R.pose('sospetto'); G.pose('esulta'); s.userData.ret.visible = false;
+    },
+    update(dt) {
+      this.t += dt; this.singT -= dt; this.badT -= dt;
+      if (this.res) return;
+      for (const n of this.notes) if (!n.done && this.t - n.time > 0.2) { n.done = true; this.miss++; this.badT = 0.4; SFX.buzz(); }
+      if (this.miss >= 3) this.res = 'lose';
+      else if (this.notes.every(n => n.done)) this.res = this.hits >= this.need ? 'win' : 'lose';
+    },
+    render(t, dt) {
+      const SYL = ['FOR', 'ZA', 'LA', 'ZIO', 'RU', 'BI', 'NO'];
+      R.pose(this.res === 'win' ? 'arrabbiato' : this.res === 'lose' ? 'esulta' : this.singT > 0 ? 'ride' : this.badT > 0 ? 'sospetto' : 'tiene');
+      G.pose(this.res === 'lose' ? 'beccato' : 'esulta');
+      // corsia delle note
+      const ty = 455, tx = 70, span = 270;
+      rr(ctx, 14, ty - 30, W - 28, 60, 30, 'rgba(12,16,32,.75)', '#272d55');
+      ctx.strokeStyle = this.singT > 0 ? '#3ddc84' : '#fff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(tx, ty, 24 + (this.singT > 0 ? 6 : 0), 0, 7); ctx.stroke();
+      for (const n of this.notes) {
+        if (n.done) continue;
+        const x = tx + (n.time - this.t) / this.travel * span;
+        if (x > W + 20) continue;
+        ctx.fillStyle = '#7fc8ee'; ctx.beginPath(); ctx.arc(x, ty, 18, 0, 7); ctx.fill();
+        ctx.font = '20px serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#0c1020'; ctx.fillText('♪', x, ty + 7);
+      }
+      const sung = SYL.slice(0, this.hits).join('-');
+      if (sung) bigText(sung, 90, '#7fc8ee', sung.length > 14 ? 24 : 32, -0.04);
+      if (this.singT > 0) { const h = toScreen(R.head()); bubble(h.x, h.y - 6, '♪ ' + SYL[this.hits - 1] + '! ♪', '#7fc8ee', '#0c1020', 18); }
+      tries(this.miss, 3);
+      if (this.res === 'win') bigText('HA CANTATO!', 170, '#fff', 34, 0.05);
+    },
+    down() {
+      if (this.res) return;
+      let best2 = null; for (const n of this.notes) if (!n.done && Math.abs(this.t - n.time) < 0.2 && (!best2 || Math.abs(this.t - n.time) < Math.abs(this.t - best2.time))) best2 = n;
+      if (best2) { best2.done = best2.hit = true; this.hits++; this.singT = 0.35; tone([392, 440, 523, 494, 587, 523, 659][this.hits - 1] || 523, 0.25, 'square', 0.12); }
+      else if (this.notes.some(n => !n.done && Math.abs(this.t - n.time) < 0.45)) { this.miss++; this.badT = 0.4; SFX.buzz(); }
+    }, up() {},
+  },
+  { // 7. quiz
+    title: 'QUIZ DEL LAZIALE!', hint: 'Se Rubino risponde giusto, si tradisce!', icon: '❓', name: 'Il quiz', scene: 'studio', noChat: true,
+    cam: { pos: new THREE.Vector3(0, 3.4, 17), look: new THREE.Vector3(0, 0.4, 0) },
+    init(sp) {
+      this.t = 0; this.lim = 4 + 2 / sp; this.res = null; this.choice = -1;
+      const q = pick(QUIZ.filter(x => x !== this.q)); this.q = q; this.left = Math.random() < .5;
+      this.opts = this.left ? [q[1], q[2]] : [q[2], q[1]];
+      const s = SC.studio; place(G, s, -1.9, 0, 0.3, 0.35); place(R, s, 1.9, 0, 0, -0.35); G.pose('normale'); R.pose('sospetto');
+      if (ST.on && ST.quizNonna && N) { s.remove(G.obj); place(N, s, -1.9, 0, 0.3, 0.35); N.pose('sospetto'); }
+    },
+    update(dt) { this.t += dt; if (!this.res && this.t >= this.lim) this.res = 'lose'; },
+    render(t, dt) {
+      G.pose(this.res === 'win' ? 'ride' : this.res === 'lose' ? 'beccato' : 'normale');
+      R.pose(this.res === 'win' ? 'arrabbiato' : this.res === 'lose' ? 'esulta' : 'sospetto');
+      rr(ctx, 16, 36, W - 32, 104, 18, 'rgba(12,16,32,.9)', '#9147ff');
+      ctx.font = '12px Bungee'; ctx.textAlign = 'center'; ctx.fillStyle = '#b48cff'; ctx.fillText(ST.on && ST.quizNonna ? 'NONNA GINA CHIEDE' : 'DOMANDA PER RUBINO', W / 2, 58); if (N && N.obj.parent === SC.studio) N.pose(this.res === 'win' ? 'ride' : this.res === 'lose' ? 'beccato' : 'sospetto');
+      ctx.font = '800 18px Nunito'; ctx.fillStyle = '#fff'; wrapText(this.q[0], W / 2, 84, W - 60, 24);
+      for (let i = 0; i < 2; i++) {
+        const x = i ? 186 : 16, right = (i === 0) === this.left, chosen = this.choice === i;
+        const fill = this.res ? (right ? '#1f8a4c' : chosen ? '#a3182f' : 'rgba(12,16,32,.85)') : 'rgba(12,16,32,.85)';
+        rr(ctx, x, 400, 158, 84, 16, fill, '#7fc8ee');
+        ctx.font = '12px Bungee'; ctx.fillStyle = '#7fc8ee'; ctx.textAlign = 'center'; ctx.fillText(i ? 'B' : 'A', x + 79, 420);
+        ctx.font = '900 17px Nunito'; ctx.fillStyle = '#fff'; wrapText(this.opts[i], x + 79, 446, 140, 20);
+      }
+      const h = toScreen(R.head());
+      if (this.res === 'win') bubble(h.x, h.y - 6, 'MA CHE NE SO IO?!', '#fff', '#0c1020', 15);
+      if (!this.res) timerBar(1 - this.t / this.lim);
+      if (this.res === 'win') bigText('SI È TRADITO!', 200, '#7fc8ee', 30, -0.05);
+    },
+    down(x, y) { if (this.res) return; this.choice = x < W / 2 ? 0 : 1; this.res = ((this.choice === 0) === this.left) ? 'win' : 'lose'; }, up() {},
+  },
+];
+const QUIZ = [
+  ['Di che colori è la maglia della Lazio?', 'Biancoceleste', 'Giallorossa'],
+  ['In che anno la Lazio ha vinto il primo scudetto?', '1974', '1983'],
+  ['In che anno la Lazio ha vinto il secondo scudetto?', '2000', '2001'],
+  ['Qual è il simbolo della Lazio?', 'L\'aquila', 'La lupa'],
+  ['In che anno è nata la Lazio?', '1900', '1927'],
+  ['In quale curva dell\'Olimpico stanno i laziali?', 'Curva Nord', 'Curva Sud'],
+  ['Come si chiama l\'aquila che vola all\'Olimpico prima delle partite della Lazio?', 'Olympia', 'Romolo'],
+];
+
+/* ================= flusso ================= */
+let mode = 'loading', cur = null, phaseT = 0, phaseLen = 1, order = [], gain = 0, lastRes = null, flash = 0, lastTick = 0, shakeT = 0, held = false;
+let reactT = 0, reactWho = null, reactTxt = '';
+const YELL = ['NON SO\' LAZIALE!', 'AÒ MA CHE FAI?!', 'TE STO A VEDE\'!', 'BAUD TI DENUNCIO', 'FORZA ROMA!!'];
+let yell = '';
+const speed = () => ST.on ? 1 + ST.ep * 0.07 : 1 + round * 0.1;
+let only = null;
+function show(id) { ['menu', 'how', 'settings', 'over', 'pick', 'storyScr'].forEach(s => $(s).hidden = s !== id); }
+function toMenu() {
+  gT = 0; if (SC.stadium) SC.stadium.userData.eagle.g.visible = false;
+  document.body.classList.remove('vsMode'); if (VS.pl) for (const p of VS.pl) { p.C.root.rotation.x = 0; p.C.obj.position.y = 0; }
+  mode = 'menu'; show('menu'); $('credit').hidden = false;
+  const s = SC.stadium; place(G, s, -1.4, 0, 2.2, 0.25); place(R, s, 1.5, 0, 2.2, -0.25); G.pose('ride'); R.pose('sospetto');
+  s.userData.ret.visible = false; s.userData.ball.position.set(0.1, 0.33, 3.6);
+}
+function startGame() {
+  gT = 0; lives = 3; laz = 0; round = 0; order = []; parts = []; hud(); show(null); $('credit').hidden = true; $('chat').textContent = '';
+  chat('start'); chat('start'); nextMicro();
+}
+function nextMicro() {
+  if (cur && cur.leave) cur.leave();
+  const FM = new URLSearchParams(location.search).get('m'); if (FM !== null) order = [+FM];
+  if (only !== null) order = [only];
+  if (!order.length) { order = MICRO.map((_, i) => i).sort(() => Math.random() - .5); if (cur && order[0] === MICRO.indexOf(cur)) order.push(order.shift()); }
+  cur = MICRO[order.shift()]; SC.room.userData.tvLazio = false;
+  mode = 'intro'; phaseT = phaseLen = 2; held = false; lastTick = 3; SFX.whoosh();
+  const s = SC.studio; place(G, s, -1.9, 0, 0.3, 0.35); place(R, s, 1.9, 0, 0, -0.35); G.pose('ride'); R.pose('sospetto');
+}
+function beginPlay() { cur.init(speed()); mode = 'play'; SFX.go(); gSay(cur.name, 1.5); }
+function finish(res) {
+  lastRes = res; mode = 'result'; phaseT = phaseLen = 1.9;
+  if (res === 'win') { gain = ST.on ? 15 : 10 + Math.min(round, 10); laz = Math.min(100, laz + gain); SFX.win(); chat('win'); chat('win'); gSay('win'); flash = 0.25; viewers += 300; burst(W / 2, 470, ['#7fc8ee', '#fff', '#9147ff'], 30); }
+  else { lives--; SFX.lose(); SFX.yell(); yell = pick(YELL); chat('lose'); gSay('lose'); shakeT = 0.45; }
+  round++; hud();
+}
+function endGame(champ) {
+  if (cur && cur.leave) cur.leave();
+  mode = champ ? 'champ' : 'over';
+  if (laz > best && only === null) { best = laz; save(); }
+  hud(); chat(champ ? 'champ' : 'over'); gSay(champ ? 'champ' : 'over', 99);
+  const s = SC.stadium; s.userData.ret.visible = false;
+  place(R, s, 0, 0, 2.5, 0); place(G, s, -2.6, 0, 1.2, 0.5);
+  if (champ) { R.pose('arrabbiato'); G.pose('ride'); if (!endScarf) endScarf = makeScarfWorn(); R.obj.add(endScarf); endScarf.position.set(0, 1.86, 0); }
+  else { R.pose('esulta'); G.pose('beccato'); if (endScarf) R.obj.remove(endScarf); }
+  $('overTitle').textContent = champ ? 'RUBINO LAZIALE UFFICIALE!' : 'Rubino ha vinto';
+  $('overTxt').textContent = champ ? 'La chat è d\'accordo: 100% laziale. Ci sono voluti ' + round + ' round.' : 'Sei arrivato al ' + laz + '% di Rubino laziale.' + (only === null ? ' Record: ' + best + '%.' : ' (sfida: ' + MICRO[only].name + ')');
+  show('over');
+}
+let endScarf = null;
+
+/* ---------- GrenBaud parla ---------- */
+const GSAY = {
+  win: ['È LAZIALE, CHAT!', 'AHAHAHAH', 'TE L\'AVEVO DETTO!', 'CLIPPATE TUTTO!', 'FORZA LAZIO RUBINO!', 'BECCATO!'],
+  lose: ['NOOO!', 'MA DAI!', 'NON VALE!', 'CHAT, NON HO VISTO', 'ERA PER RIDERE...'],
+  goal: ['GOLAZO!', 'CHE BOMBA!', 'RUBINO LAZIALE!', 'CLIP! CLIP!', 'SIUUU!'],
+  conceded: ['ERA FALLO!', 'VAR! VAR!', 'NON VALE!', 'MA COME?!'],
+  taunt: ['Rubino sei laziale', 'Dai, ammettilo', 'Chat, è laziale', 'Troppo lento!', 'Non me la prendi!', 'Ti sto a vede\''],
+  champ: ['100% LAZIALE! GG', 'CHAT, È UFFICIALE!'],
+  over: ['La prossima volta...', 'Rubino ha barato'],
+  menu: ['FORZA LAZIO!', 'AHAHAHAH', 'È LAZIALE!', 'Ciao chat!'],
+};
+const GSAY_M = {
+  'La sciarpa': ['Shhh... zitti...', 'Sciarpa in arrivo'], 'Il rigore': ['Para questa!', 'Guarda come la metto'],
+  'Il tatuaggio': ['Shh... dorme...', 'Un tatuaggetto...'], 'Il telecomando': ['Dammi il telecomando!', 'Highlights Lazio, dai!'],
+  'L\'aquila': ['Vai Olympia!', 'Aquila, in testa!'], 'Il coro': ['Canta Rubino!', 'Tutti insieme!'], 'Il quiz': ['Domandona...', 'Vediamo se la sai']
+};
+let gTxt = '', gT = 0;
+function gSay(kind, dur = 1.7) { const l = GSAY[kind] || GSAY_M[kind]; if (!l) return; let s = pick(l); if (s === gTxt && l.length > 1) s = pick(l); gTxt = s; gT = dur; }
+function drawGSay(dt, scene) {
+  if (gT <= 0) return; gT -= dt;
+  if (G.obj.parent !== scene) return;
+  const h = toScreen(G.head()), a = Math.min(1, gT * 4);
+  ctx.globalAlpha = a; bubble(h.x, h.y - 6, gTxt, '#9147ff', '#fff', 14); ctx.globalAlpha = 1;
+}
+/* ================= modalità 2 giocatori (tastiera) ================= */
+const VS_WIN = 5, VS_SPEED = 6.4;
+const VS = {
+  keys: new Set(), sc: [0, 0], pause: 0, goalT: 0, scorer: -1, winner: -1, hint: 0, msg: '',
+  bp: new THREE.Vector3(), bv: new THREE.Vector3(), by: 0, bvy: 0,
+  pl: null,
+};
+function vsInitPlayers() {
+  VS.pl = [
+    { C: G, name: 'GRENBAUD', col: '#7fc8ee', v: new THREE.Vector3(), yaw: Math.PI, cd: 0, kickT: 0, kickQ: false, up: ['KeyW'], dn: ['KeyS'], lf: ['KeyA'], rt: ['KeyD'], home: 1 },
+    { C: R, name: 'RUBINO', col: '#f3b93c', v: new THREE.Vector3(), yaw: 0, cd: 0, kickT: 0, kickQ: false, up: ['ArrowUp'], dn: ['ArrowDown'], lf: ['ArrowLeft'], rt: ['ArrowRight'], home: -1 },
+  ];
+}
+function startVersus() {
+  if (cur && cur.leave) cur.leave(); cur = null;
+  if (endScarf && endScarf.parent) endScarf.parent.remove(endScarf);
+  if (!VS.pl) vsInitPlayers();
+  VS.sc = [0, 0]; VS.winner = -1; VS.hint = 5; VS.keys.clear(); parts = [];
+  document.body.classList.add('vsMode'); show(null); $('credit').hidden = true; $('chat').textContent = '';
+  mode = 'versus'; chat('start'); gT = 0; VS.tauntT = rnd(4, 7); vsKickoff();
+}
+function vsKickoff() {
+  const s = SC.arena;
+  place(G, s, 0, 0, 4.6, Math.PI); place(R, s, 0, 0, -4.6, 0); G.pose('normale'); R.pose('sospetto');
+  VS.pl[0].yaw = Math.PI; VS.pl[1].yaw = 0;
+  for (const p of VS.pl) { p.v.set(0, 0, 0); p.cd = 0; p.kickT = 0; p.kickQ = false; }
+  VS.bp.set(0, 0, 0); VS.bv.set(0, 0, 0); VS.by = 0; VS.bvy = 0; VS.pause = 1.3; VS.goalT = 0; VS.scorer = -1; SFX.whoosh();
+}
+const vsDown = list => list.some(k => VS.keys.has(k));
+function vsUpdate(t, dt) {
+  const s = SC.arena, ball = s.userData.ball;
+  if (VS.hint > 0) VS.hint -= dt;
+  const frozen = VS.pause > 0 || VS.goalT > 0 || mode !== 'versus';
+  if (VS.pause > 0) { VS.pause -= dt; if (VS.pause <= 0) SFX.go(); }
+  if (!frozen) { VS.tauntT -= dt; if (VS.tauntT <= 0) { gSay('taunt', 1.6); VS.tauntT = rnd(5, 9); } }
+  // giocatori
+  for (const p of VS.pl) {
+    const C = p.C; p.cd -= dt; p.kickT -= dt;
+    let ix = 0, iz = 0;
+    if (!frozen) { ix = (vsDown(p.rt) ? 1 : 0) - (vsDown(p.lf) ? 1 : 0); iz = (vsDown(p.dn) ? 1 : 0) - (vsDown(p.up) ? 1 : 0); }
+    const l = Math.hypot(ix, iz) || 1;
+    p.v.lerp(new THREE.Vector3(ix / l * VS_SPEED, 0, iz / l * VS_SPEED), Math.min(1, dt * 10));
+    const o = C.obj.position;
+    o.x = Math.max(-AX + 0.5, Math.min(AX - 0.5, o.x + p.v.x * dt));
+    o.z = Math.max(-AZ - 0.2, Math.min(AZ + 0.2, o.z + p.v.z * dt));
+    const sp = Math.hypot(p.v.x, p.v.z), sf = Math.min(1, sp / VS_SPEED);
+    if (sp > 0.6) { const ty = Math.atan2(p.v.x, p.v.z); let d = ty - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * Math.min(1, dt * 14); }
+    C.obj.rotation.set(0, p.yaw, 0);
+    if (VS.goalT <= 0 && mode === 'versus') {
+      C.pose(p.kickT > 0 ? 'calcia' : 'normale');
+      if (!S.reduced) {
+        o.y = Math.abs(Math.sin(t * 13)) * 0.18 * sf;
+        if (p.kickT <= 0) { const sw = Math.sin(t * 13) * 0.7 * sf; C.p.armL.rotation.x = sw; C.p.armR.rotation.x = -sw; }
+        C.root.rotation.x = 0.12 * sf;
+      }
+    } else { o.y = 0; C.root.rotation.x = 0; }
+  }
+  // scontro tra giocatori
+  const a = G.obj.position, b = R.obj.position, dx = a.x - b.x, dz = a.z - b.z, dd = Math.hypot(dx, dz), md = PR * 1.8;
+  if (dd < md && dd > 0.001) { const push = (md - dd) / 2; a.x += dx / dd * push; a.z += dz / dd * push; b.x -= dx / dd * push; b.z -= dz / dd * push; }
+  // palla
+  if (!frozen || VS.goalT > 0) {
+    VS.bp.addScaledVector(VS.bv, dt);
+    const fr = Math.exp(-(VS.by > 0.05 ? 0.25 : 1.15) * dt); VS.bv.multiplyScalar(fr);
+    VS.bvy -= 22 * dt; VS.by += VS.bvy * dt;
+    if (VS.by < 0) { VS.by = 0; VS.bvy = Math.abs(VS.bvy) > 2 ? -VS.bvy * 0.45 : 0; }
+    const inMouth = Math.abs(VS.bp.x) < GW - BR && VS.by < GH - BR;
+    if (Math.abs(VS.bp.x) > AX - BR) { VS.bp.x = Math.sign(VS.bp.x) * (AX - BR); VS.bv.x *= -0.8; }
+    if (Math.abs(VS.bp.z) > AZ - BR) {
+      if (inMouth && VS.goalT <= 0) {
+        if (Math.abs(VS.bp.z) > AZ + 0.4) vsGoal(VS.bp.z < 0 ? 0 : 1);
+      } else if (VS.goalT <= 0 || Math.abs(VS.bp.z) < AZ + 0.2) {
+        if (Math.abs(VS.bp.z) < AZ + 0.2) { VS.bp.z = Math.sign(VS.bp.z) * (AZ - BR); VS.bv.z *= -0.8; SFX.pop(); }
+      }
+      if (Math.abs(VS.bp.z) > AZ + 0.9) { VS.bp.z = Math.sign(VS.bp.z) * (AZ + 0.9); VS.bv.multiplyScalar(0.2); }
+      if (Math.abs(VS.bp.z) > AZ) VS.bp.x = Math.max(-GW + BR, Math.min(GW - BR, VS.bp.x));
+    }
+    if (!frozen) for (const p of VS.pl) {
+      const o = p.C.obj.position, ex = VS.bp.x - o.x, ez = VS.bp.z - o.z, d = Math.hypot(ex, ez) || 0.001, nx = ex / d, nz = ez / d;
+      if (p.kickQ && p.cd <= 0 && d < PR + BR + 1.0 && VS.by < 1.2) {
+        const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw); let kx = fx * 0.65 + nx * 0.35, kz = fz * 0.65 + nz * 0.35; const kl = Math.hypot(kx, kz) || 1;
+        VS.bv.set(kx / kl * 16, 0, kz / kl * 16); VS.bvy = 3.2; p.cd = 0.35; p.kickT = 0.25; SFX.kick();
+        const h = toScreen(VS.bp.clone().setY(0.4)); burst(h.x, h.y, ['#fff', p.col], 10, 160);
+      } else if (d < PR + BR && VS.by < 1.0) {
+        VS.bp.x = o.x + nx * (PR + BR); VS.bp.z = o.z + nz * (PR + BR);
+        const rel = VS.bv.x * nx + VS.bv.z * nz, pv = p.v.x * nx + p.v.z * nz, want = Math.max(pv * 1.15, 0) + 2.2;
+        if (rel < want) { VS.bv.x += nx * (want - rel); VS.bv.z += nz * (want - rel); }
+      }
+      p.kickQ = false;
+    }
+  }
+  for (const p of VS.pl) p.kickQ = false;
+  ball.position.set(VS.bp.x, BR + VS.by, VS.bp.z);
+  ball.rotation.x += VS.bv.z * dt / BR; ball.rotation.z -= VS.bv.x * dt / BR;
+  s.userData.ballShadow.position.set(VS.bp.x, 0.02, VS.bp.z); s.userData.ballShadow.scale.setScalar(Math.max(0.4, 1 - VS.by * 0.25));
+  // dopo il gol
+  if (VS.goalT > 0) {
+    VS.goalT -= dt;
+    if (VS.goalT <= 0) { if (VS.sc[VS.scorer] >= VS_WIN) vsEnd(VS.scorer); else vsKickoff(); }
+  }
+}
+function vsGoal(who) {
+  VS.sc[who]++; VS.scorer = who; VS.goalT = 2.4; VS.msg = who === 0 ? pick(YELL) : pick(['FORZA ROMA!!', 'DAJE ROMA!', 'TOMA BAUD!']);
+  SFX.goal(); shakeT = 0.4; flash = 0.2; viewers += 200; hud();
+  chat(who === 0 ? 'win' : 'lose');
+  const h = toScreen(VS.bp.clone().setY(0.6)); burst(h.x, h.y, who === 0 ? ['#7fc8ee', '#fff'] : ['#b01c34', '#f3b93c'], 40);
+  if (who === 0) { G.pose('esulta'); R.pose('arrabbiato'); SFX.yell(); gSay('goal', 2.3); } else { R.pose('esulta'); G.pose('beccato'); gSay('conceded', 2.3); }
+  for (const p of VS.pl) { p.C.obj.position.y = 0; p.C.root.rotation.x = 0; }
+}
+function vsEnd(w) {
+  VS.winner = w; mode = 'vsover';
+  const s = SC.arena; place(G, s, -1.6, 0, 2, 0.3); place(R, s, 1.6, 0, 2, -0.3);
+  if (w === 0) { G.pose('esulta'); R.pose('arrabbiato'); } else { R.pose('esulta'); G.pose('beccato'); }
+  chat(w === 0 ? 'champ' : 'over'); gSay(w === 0 ? 'champ' : 'over', 99);
+  $('overTitle').textContent = 'HA VINTO ' + VS.pl[w].name + '!';
+  $('overTxt').textContent = 'GrenBaud ' + VS.sc[0] + ' - ' + VS.sc[1] + ' Rubino';
+  show('over');
+}
+function vsRender(t) {
+  // tabellone
+  rr(ctx, W / 2 - 128, 10, 256, 46, 14, 'rgba(10,12,28,.88)', '#272d55');
+  ctx.font = '12px Bungee'; ctx.textAlign = 'left'; ctx.fillStyle = '#7fc8ee'; ctx.fillText('BAUD', W / 2 - 116, 39);
+  ctx.textAlign = 'right'; ctx.fillStyle = '#f3b93c'; ctx.fillText('RUBINO', W / 2 + 116, 39);
+  ctx.font = '26px Bungee'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText(VS.sc[0] + ' - ' + VS.sc[1], W / 2, 43);
+  ctx.font = '10px Nunito'; ctx.fillStyle = '#9aa3d9'; ctx.fillText('primo a ' + VS_WIN, W / 2, 66);
+  // nomi sopra la testa
+  for (const p of VS.pl) { if (p.C === G && gT > 0) continue; const h = toScreen(p.C.head()); ctx.font = '11px Bungee'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText(p.name, h.x, h.y - 4); ctx.fillStyle = p.col; ctx.fillText(p.name, h.x, h.y - 4); }
+  // uscita
+  rr(ctx, W - 40, 10, 30, 30, 10, 'rgba(10,12,28,.8)', '#272d55'); ctx.font = '16px Bungee'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText('✕', W - 25, 32);
+  if (mode !== 'versus') return;
+  if (VS.pause > 0) bigText(VS.pause > 0.5 ? 'PRONTI...' : 'VIA!', 250, '#fff', VS.pause > 0.5 ? 34 : 54, -0.05);
+  if (VS.goalT > 0) {
+    const k = 1 - VS.goalT / 2.4, pop = k < 0.12 ? 2 - k / 0.12 : 1;
+    bigText('GOOOL!', 230, VS.scorer === 0 ? '#7fc8ee' : '#f3b93c', 56, -0.07, pop);
+    const h = toScreen(R.head()); bubble(h.x, h.y - 10, VS.msg, VS.scorer === 0 ? '#ff4d5e' : '#f3b93c', VS.scorer === 0 ? '#fff' : '#8e1f2f', 15);
+    if (VS.scorer === 0) bigText('+1 LAZIALE', 300, '#fff', 22, 0.04);
+  }
+  if (VS.hint > 0) {
+    ctx.globalAlpha = Math.min(1, VS.hint);
+    rr(ctx, 16, 440, W - 32, 92, 16, 'rgba(10,12,28,.9)', '#272d55');
+    ctx.font = '13px Bungee'; ctx.textAlign = 'left';
+    ctx.fillStyle = '#7fc8ee'; ctx.fillText('GRENBAUD', 32, 466); ctx.fillStyle = '#f3b93c'; ctx.fillText('RUBINO', 196, 466);
+    ctx.font = '800 14px Nunito'; ctx.fillStyle = '#fff';
+    ctx.fillText('W A S D: muovi', 32, 490); ctx.fillText('Spazio: tira', 32, 512);
+    ctx.fillText('Frecce: muovi', 196, 490); ctx.fillText('Invio: tira', 196, 512);
+    ctx.globalAlpha = 1;
+  }
+}
+const VS_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter', 'NumpadEnter'];
+addEventListener('keydown', e => {
+  if (mode === 'cut') { if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); storyTap(); } else if (e.code === 'Escape') storyQuit(); return; }
+  if (mode !== 'versus' && mode !== 'vsover') return;
+  if (VS_KEYS.includes(e.code)) e.preventDefault();
+  if (mode !== 'versus') return;
+  if (e.code === 'Escape') { vsQuit(); return; }
+  VS.keys.add(e.code);
+  if (!e.repeat) { if (e.code === 'Space') VS.pl[0].kickQ = true; if (e.code === 'Enter' || e.code === 'NumpadEnter') VS.pl[1].kickQ = true; }
+});
+addEventListener('keyup', e => VS.keys.delete(e.code));
+addEventListener('blur', () => VS.keys.clear());
+function vsQuit() { document.body.classList.remove('vsMode'); laz = 0; lives = 3; hud(); toMenu(); }
+
+/* ================= modalità storia: "Il laziale segreto" ================= */
+let N = null, V = null, storyLoading = null;
+const SPK = { G: ['GRENBAUD', '#b48cff'], R: ['RUBINO', '#f3b93c'], N: ['NONNA GINA', '#7fc8ee'], V: ['MISTER VALE', '#ff4d5e'], CHAT: ['CHAT', '#3ddc84'] };
+const charOf = w => ({ G, R, N, V })[w];
+const ST = { on: false, last: false, ep: 0, clues: [], firstTry: true, lines: [], li: 0, typed: 0, done: null, setup: null, quizNonna: false, cardT: 0 };
+const RETRY = ['HA! Riprova, ispettò.', 'Te l\'avevo detto, non so\' laziale.', 'Ancora? Mollalo, Baud.', 'Dossier chiuso. Ah no?'];
+const T = (a, b) => ({ type: 'title', a, b });
+const EPS = [
+  { // prologo
+    setup: { scene: 'room', cast: [['G', -1.3, 1.2, 0.35, 'ride'], ['R', 1.4, 0.6, -0.35, 'normale']] },
+    intro: [
+      T('PROLOGO', 'La clip'),
+      { w: 'NARR', t: 'Mezzanotte. Live da un milione di spettatori.' },
+      { w: 'G', t: 'Chat, stasera tranquilli. Niente scherzi a Rubino.', p: 'ride' },
+      { w: 'CHAT', n: '@aquila_nera_1900', t: 'Ho una clip del 2009. Guardate chi c\'è in Curva Nord 👀' },
+      { w: 'NARR', t: 'Una clip sgranata: un bambino con la sciarpa biancoceleste. Ha la faccia di Rubino. Uguale.' },
+      { w: 'R', t: 'Quello non so\' io.', p: 'beccato' },
+      { w: 'R', t: 'Non so\' io. NON SO\' IO!', p: 'arrabbiato' },
+      { w: 'G', t: '...Chat. Da stasera apro un\'indagine.', p: 'sospetto', o: { R: 'beccato' } },
+      { w: 'NARR', t: 'CASO RUBINO. Dossier laziale: 0%. Hai 3 vite per tutta l\'indagine.' },
+    ],
+  },
+  {
+    setup: { scene: 'room', cast: [['R', 1.3, -0.6, Math.PI, 'normale'], ['G', -2.3, 1.0, 1.2, 'furtivo']] },
+    intro: [
+      T('EPISODIO 1', 'La scena del crimine'),
+      { w: 'NARR', t: 'Il salotto di Rubino. In TV c\'è il derby, lui lo guarda per calmarsi.' },
+      { w: 'G', t: 'Shh... prima foto per il dossier: la sciarpa al collo.', p: 'furtivo' },
+      { w: 'R', t: 'Baud... te sento respirà.', p: 'sospetto' },
+    ],
+    micro: 0, clue: { icon: '🎫', name: 'Tessera della Curva Nord', txt: 'Era sotto il divano. Il nome è strappato.' },
+    outro: [
+      { w: 'R', t: 'E chi l\'ha messa \'sta tessera sotto er divano?!', p: 'arrabbiato' },
+      { w: 'G', t: 'Chat... qui c\'è puzza di aquila.', p: 'ride' },
+    ],
+  },
+  {
+    setup: { scene: 'room', cast: [['R', 0.8, 0.2, 0, 'tiene'], ['G', -1.5, 2.6, 2.27, 'sospetto']] },
+    intro: [
+      T('EPISODIO 2', 'La prova video'),
+      { w: 'NARR', t: 'Rubino ha capito il piano. Stringe il telecomando come una reliquia.' },
+      { w: 'R', t: 'Questo non me lo levi manco co\' le cannonate.', p: 'tiene' },
+      { w: 'G', t: 'Nel lettore c\'è il DVD del 2009. Mi serve quel telecomando.', p: 'furtivo' },
+    ],
+    micro: 3, clue: { icon: '📀', name: 'DVD "Per David, da Nonna Gina"', txt: 'Nel video un bambino urla FORZA LAZIO. Con la stessa erre di Rubino.' },
+    outro: [
+      { w: 'R', t: 'È doppiato! È l\'IA! È un complotto!', p: 'beccato' },
+      { w: 'G', t: 'Nonna Gina, eh? Chat... andiamo a Trastevere.', p: 'sospetto' },
+    ],
+  },
+  {
+    setup: { scene: 'kitchen', cast: [['N', 0, -0.6, 0, 'ride'], ['R', 1.9, 0.5, -0.5, 'beccato'], ['G', -1.9, 0.8, 0.5, 'ride']] },
+    intro: [
+      T('EPISODIO 3', 'L\'interrogatorio'),
+      { w: 'NARR', t: 'Trastevere. La cucina di Nonna Gina profuma di sugo.' },
+      { w: 'N', t: 'David, a nonna! E chi è \'sto bel ragazzo?', p: 'ride' },
+      { w: 'G', t: 'Ispettore Baud, signora. Due domande a suo nipote.', p: 'normale' },
+      { w: 'N', t: 'Domande? Le faccio io. Siediti, David.', p: 'sospetto', o: { R: 'beccato' } },
+    ],
+    micro: 6, quizNonna: true, clue: { icon: '📸', name: 'Foto: Nonna Gina in Curva Nord', txt: 'Dietro c\'è scritto "1974, lo scudetto". La nonna è laziale da una vita.' },
+    outro: [
+      { w: 'R', t: 'Nonna... tu sei...', p: 'beccato' },
+      { w: 'N', t: 'Laziale, a nonna. Da sempre. E da piccolo venivi con me.', p: 'ride' },
+      { w: 'R', t: '...Io c\'avevo sei anni. Non conta.', p: 'sospetto' },
+    ],
+  },
+  {
+    setup: { scene: 'stadium', eagle: [0.4, 5.2, 1.6], cast: [['R', 0, 1.5, 0, 'beccato'], ['G', -3.0, 4.6, 0.6, 'ride']] },
+    intro: [
+      T('EPISODIO 4', 'La persecuzione'),
+      { w: 'NARR', t: 'Da quando è uscita la clip, un\'aquila segue Rubino ovunque. Al bar, in macchina, sul balcone.' },
+      { w: 'R', t: 'È UN UCCELLO ADDESTRATO, BAUD. L\'HAI PAGATO!', p: 'arrabbiato' },
+      { w: 'G', t: 'Io non so manco come si paga un\'aquila.', p: 'ride' },
+    ],
+    micro: 4, clue: { icon: '🏷️', name: 'La targhetta dell\'aquila', txt: 'Al collo dell\'aquila c\'è scritto: @aquila_nera_1900. Chi c\'è dietro?' },
+    outro: [
+      { w: 'G', t: 'Lo stesso account della clip... Qualcuno ce l\'ha con Rubino.', p: 'sospetto' },
+    ],
+  },
+  {
+    setup: { scene: 'stadium', hood: true, cast: [['R', 0, -4.6, 0, 'sospetto'], ['G', -1.6, 4.4, Math.PI * 0.85, 'normale'], ['V', 5, -13.4, 0, 'normale', { y: 2.0 }]] },
+    intro: [
+      T('EPISODIO 5', 'La sfida all\'alba'),
+      { w: 'NARR', t: 'L\'Olimpico vuoto. Le 5 del mattino.' },
+      { w: 'R', t: 'Rigori. Se paro, chiudi il dossier. La clip, la nonna, l\'aquila. TUTTO.', p: 'arrabbiato' },
+      { w: 'G', t: 'E se segno?', p: 'sospetto' },
+      { w: 'R', t: '...Se segni ce penso.', p: 'sospetto' },
+    ],
+    micro: 1, clue: { icon: '🎟️', name: 'Biglietto per il derby', txt: 'Qualcuno l\'ha lasciato sul dischetto: Curva Nord, stasera.' },
+    outro: [
+      { w: 'NARR', t: 'Sugli spalti, una figura incappucciata applaude piano.' },
+      { w: 'V', n: '???', t: '...Bravo, ispettore. Ci vediamo stasera.', p: 'sospetto' },
+      { w: 'G', t: 'Chi è quello?!', p: 'beccato' },
+    ],
+  },
+  {
+    setup: { scene: 'stadium', hood: true, cast: [['R', 0.6, 2, -0.1, 'beccato'], ['G', -1.9, 2.6, 0.5, 'sospetto'], ['V', 2.9, 1.0, -0.6, 'sospetto']] },
+    intro: [
+      T('EPISODIO 6', 'La curva'),
+      { w: 'NARR', t: 'Sera del derby. Curva Nord. Diecimila laziali riconoscono Rubino.' },
+      { w: 'V', n: '???', t: 'Benvenuti. La curva vuole sentirti cantare, Rubino.', p: 'ride' },
+      { w: 'R', t: 'Io... io...', p: 'beccato' },
+    ],
+    micro: 5,
+    outro: [
+      { w: 'NARR', t: 'L\'incappucciato si toglie il cappuccio.', act: 'unhood' },
+      { w: 'V', t: 'Ti ricordi di me, Rubino? Mister Vale. Bannato nel 2021 per spam.', p: 'ride' },
+      { w: 'R', t: '...Quello delle 400 emoji de seguito?', p: 'sospetto' },
+      { w: 'V', t: 'TRE ANNI di piano! La clip falsa, l\'aquila a noleggio, la tessera sotto il divano!', p: 'arrabbiato' },
+      { w: 'G', t: 'Aspetta... quindi la clip era falsa?', p: 'beccato' },
+      { w: 'V', t: 'La clip sì. La nonna... no.', p: 'ride' },
+      { w: 'NARR', t: 'Mister Vale sparisce tra i fumogeni.' },
+    ],
+  },
+  {
+    setup: { scene: 'night', cast: [['R', 1.4, -1.2, 0, 'dorme', { lie: true }], ['G', 2.2, 2.2, -Math.PI / 2 + 0.6, 'furtivo']] },
+    intro: [
+      T('EPISODIO 7', 'La notte del pennarello'),
+      { w: 'NARR', t: 'Dopo il derby. Rubino crolla sul divano, stretto alla sciarpa giallorossa.' },
+      { w: 'CHAT', t: 'FALLO! FALLO! FALLO!' },
+      { w: 'G', t: 'Il pennarello. Con questo il dossier arriva al 100%.', p: 'furtivo' },
+    ],
+    micro: 2, final: true,
+  },
+];
+const ENDS = {
+  laziale: {
+    title: '🏆 FINALE: LAZIALE UFFICIALE',
+    setup: { scene: 'room', scarf: true, cast: [['R', 0.7, 0.4, -0.2, 'beccato'], ['G', -1.6, 1.2, 0.4, 'ride']] },
+    lines: [
+      { w: 'NARR', t: 'La mattina dopo.' },
+      { w: 'R', t: '...Ho "FORZA LAZIO" scritto sulla coscia.', p: 'beccato' },
+      { w: 'G', t: 'Chat, dossier al 100%. È ufficiale.', p: 'ride' },
+      { w: 'R', t: '...Sei \'n infame. Me sei mancato quand\'eri a Milano.', p: 'ride' },
+      { w: 'NARR', t: 'Un\'aquila si posa sul davanzale. Rubino, per la prima volta, non la caccia.' },
+    ],
+  },
+  amicizia: {
+    title: '💛❤️ FINALE SEGRETO: AMICIZIA',
+    setup: { scene: 'night', cast: [['R', 1.4, -1.2, 0, 'dorme', { lie: true }], ['G', 2.2, 2.2, -Math.PI / 2 + 0.6, 'normale']] },
+    lines: [
+      { w: 'NARR', t: 'GrenBaud guarda Rubino che dorme abbracciato alla sciarpa della Roma. Posa il pennarello.' },
+      { w: 'G', t: 'Chat... certe cose non si clippano.', p: 'normale' },
+      { w: 'NARR', t: 'Gli rimbocca la sciarpa giallorossa e chiude la live.' },
+      { w: 'NARR', t: 'Accanto al divano c\'è la foto del 2009: un bambino in Curva Nord, per mano a Nonna Gina.' },
+      { w: 'NARR', t: 'Dietro c\'è scritto: "Il nostro primo derby. Tifa chi vuoi, ma tifa con il cuore."' },
+    ],
+  },
+  bad: {
+    title: '😤 FINALE: RUBINO SI SVEGLIA',
+    setup: { scene: 'room', cast: [['R', 0.6, 0.6, -0.4, 'arrabbiato'], ['G', -1.8, 1.4, 0.5, 'beccato']] },
+    lines: [
+      { w: 'NARR', t: 'Il piano è fallito. Rubino ti ha scoperto.' },
+      { w: 'R', t: 'BAAAUD! Mo\' te faccio vede\' io!', p: 'arrabbiato' },
+      { w: 'NARR', t: 'L\'inseguimento dura tutta la notte, per tutta Roma.' },
+      { w: 'NARR', t: 'La mattina dopo GrenBaud è in live con "FORZA ROMA" scritto in fronte.' },
+      { w: 'G', t: '...Chat. Non clippate.', p: 'beccato', o: { R: 'esulta' } },
+    ],
+  },
+};
+const POST = [
+  { w: 'NARR', t: 'Dopo i titoli di coda. Milano, una live sfocata...' },
+  { w: 'CHAT', n: '@lupa_romana_1927', t: 'Ho una clip anche su di te, Baud. 🐺' },
+  T('STAGIONE 2', 'Il romanista segreto 👀'),
+];
+const SKEY = 'baudrubino_story';
+const storySave = () => { try { localStorage.setItem(SKEY, JSON.stringify({ ep: ST.ep, clues: ST.clues, lives, laz })); } catch (e) {} };
+const storyGet = () => { try { return JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch (e) { return null; } };
+const storyClear = () => { try { localStorage.removeItem(SKEY); } catch (e) {} };
+function storyLoadChars() {
+  if (N && V) return Promise.resolve();
+  if (storyLoading) return storyLoading;
+  $('loading').hidden = false; $('loadTxt').textContent = 'Arrivano Nonna Gina e Mister Vale…'; $('loadFill').style.width = '0%';
+  const pr = { nonna: 0, vale: 0 };
+  const one = n => new Promise((res, rej) => loader.load(n + '.json', res, e => { pr[n] = e.loaded; $('loadFill').style.width = Math.min(100, (pr.nonna + pr.vale) / 1024 / 21) + '%'; }, rej));
+  storyLoading = Promise.all([one('nonna'), one('vale')]).then(([n, v]) => {
+    N = new Char(n, 'N_', 'pelle_n'); V = new Char(v, 'V_', 'pelle_v');
+    V.hood = ['V_hood', 'V_hoodRim'].map(k => V.root.getObjectByName(k)).filter(Boolean);
+    applyShadows(); $('loading').hidden = true;
+  }).catch(err => { storyLoading = null; $('loadTxt').textContent = 'Non riesco a caricare la storia. Riprova.'; setTimeout(() => { $('loading').hidden = true; }, 2000); throw err; });
+  return storyLoading;
+}
+function storyStart(cont) {
+  storyLoadChars().then(() => {
+    const sv = cont ? storyGet() : null;
+    if (endScarf && endScarf.parent) endScarf.parent.remove(endScarf);
+    ST.on = true; ST.last = true; parts = []; round = 0; gT = 0; only = null; cur = null;
+    if (sv) { ST.clues = sv.clues || []; lives = sv.lives || 3; laz = sv.laz || 0; }
+    else { storyClear(); ST.clues = []; lives = 3; laz = 0; }
+    show(null); $('credit').hidden = true; $('chat').textContent = ''; hud(); chat('start');
+    runEp(sv ? sv.ep : 0);
+  }).catch(() => {});
+}
+function runEp(i) {
+  ST.ep = i; ST.firstTry = true; const E = EPS[i];
+  if (i > 0) storySave();
+  const lines = [...E.intro];
+  if (E.final && ST.clues.length >= 5) lines.push({ type: 'choice', t: 'GrenBaud guarda Rubino che dorme abbracciato alla sciarpa della Roma...', opts: ['✍️ Fai il tatuaggio', '💛 Posa il pennarello'] });
+  cutscene(E.setup, lines, () => E.micro === undefined ? runEp(i + 1) : playMicro(E));
+}
+function playMicro(E) {
+  for (const C of [N, V]) if (C && C.obj.parent) C.obj.parent.remove(C.obj);
+  if (endScarf && endScarf.parent) endScarf.parent.remove(endScarf);
+  SC.stadium.userData.eagle.g.visible = false;
+  ST.quizNonna = !!E.quizNonna; order = [E.micro]; nextMicro();
+}
+function storyAfter(res) {
+  const E = EPS[ST.ep];
+  if (cur && cur.leave) cur.leave();
+  if (res === 'win') {
+    if (E.final) { laz = 100; hud(); return storyEnding('laziale'); }
+    const lines = [];
+    if (ST.firstTry && E.clue) { if (!ST.clues.includes(ST.ep)) ST.clues.push(ST.ep); lines.push({ type: 'clue', ...E.clue }); }
+    lines.push(...(E.outro || []));
+    cutscene(E.setup, lines, () => runEp(ST.ep + 1));
+  } else {
+    if (lives <= 0) return storyEnding('bad');
+    ST.firstTry = false;
+    cutscene(E.setup, [{ w: 'R', t: pick(RETRY), p: 'esulta' }, { w: 'NARR', t: 'Niente indizio stavolta. Riprova!' }], () => playMicro(E));
+  }
+}
+function storyEnding(kind) {
+  const K = ENDS[kind];
+  cutscene(K.setup, [...K.lines, { type: 'end', t: K.title }, ...POST], () => storyFinish(kind));
+}
+function storyFinish(kind) {
+  ST.on = false; storyClear();
+  S.endings = S.endings || []; if (!S.endings.includes(kind)) S.endings.push(kind); save();
+  mode = 'over';
+  const s = SC.stadium; s.userData.ret.visible = false; for (const C of [N, V]) if (C && C.obj.parent) C.obj.parent.remove(C.obj);
+  place(R, s, 0, 0, 2.5, 0); place(G, s, -2.6, 0, 1.2, 0.5);
+  if (kind === 'bad') { R.pose('esulta'); G.pose('beccato'); } else { R.pose('arrabbiato'); G.pose('ride'); }
+  $('overTitle').textContent = ENDS[kind].title;
+  $('overTxt').textContent = 'Indizi: ' + ST.clues.length + '/5 · Finali trovati: ' + S.endings.length + '/3' + (S.endings.length < 3 ? '. Riesci a trovarli tutti?' : '. Li hai visti tutti!');
+  show('over');
+}
+function cutscene(setup, lines, done) {
+  mode = 'cut'; show(null); held = false;
+  ST.setup = setup; ST.lines = lines; ST.li = 0; ST.done = done;
+  applySetup(setup); startLine();
+}
+function applySetup(su) {
+  for (const C of [G, R, N, V]) if (C && C.obj.parent) C.obj.parent.remove(C.obj);
+  const s = SC[su.scene];
+  const eg = SC.stadium.userData.eagle; eg.g.visible = !!su.eagle; if (su.eagle) eg.g.position.set(...su.eagle);
+  if (endScarf && endScarf.parent) endScarf.parent.remove(endScarf);
+  for (const [w, x, z, yaw, pose, o = {}] of su.cast) {
+    const C = charOf(w); if (!C) continue;
+    C.name = ''; place(C, s, x, o.y || 0, z, yaw); C.pose(pose);
+    if (o.lie) { C.obj.position.y = 1.55; C.obj.rotation.z = Math.PI / 2; }
+  }
+  if (V && V.hood) V.hood.forEach(h => h.visible = su.hood !== false);
+  if (su.scarf) { if (!endScarf) endScarf = makeScarfWorn(); R.obj.add(endScarf); endScarf.position.set(0, 1.86, 0); }
+}
+function startLine() {
+  const L = ST.lines[ST.li]; ST.typed = 0; ST.cardT = 0;
+  if (!L) return;
+  if (L.w && L.p && charOf(L.w)) charOf(L.w).pose(L.p);
+  if (L.o) for (const k in L.o) if (charOf(k)) charOf(k).pose(L.o[k]);
+  if (L.act === 'unhood' && V && V.hood) { V.hood.forEach(h => h.visible = false); SFX.whoosh(); }
+  if (L.type === 'clue') { SFX.win(); const n = ST.clues.length; burst(W / 2, 250, ['#f3b93c', '#fff', '#7fc8ee'], 30); }
+  else if (L.type === 'title' || L.type === 'end') SFX.whoosh();
+  else SFX.pop();
+}
+function storyTap(x = W / 2, y = H / 2) {
+  const L = ST.lines[ST.li]; if (!L) return;
+  if (x > W - 50 && y < 50) { storyQuit(); return; }
+  const txt = L.t || '';
+  if (L.type === 'choice') {
+    if (ST.typed < txt.length) { ST.typed = txt.length; return; }
+    if (y > 330 && y < 390) { ST.li = ST.lines.length; ST.done(); }
+    else if (y > 400 && y < 460) storyEnding('amicizia');
+    return;
+  }
+  if (!L.type && ST.typed < txt.length) { ST.typed = txt.length; return; }
+  if ((L.type === 'title' || L.type === 'end') && ST.cardT < 0.5) return;
+  ST.li++;
+  if (ST.li >= ST.lines.length) ST.done(); else startLine();
+}
+function storyQuit() { ST.on = false; ST.last = false; for (const C of [N, V]) if (C && C.obj.parent) C.obj.parent.remove(C.obj); laz = 0; lives = 3; hud(); toMenu(); }
+function drawCut(dt, t) {
+  const L = ST.lines[ST.li]; if (!L) return;
+  ST.cardT += dt; ST.typed += dt * 46;
+  const txt = L.t || '', shown = txt.slice(0, Math.floor(ST.typed));
+  // uscita
+  rr(ctx, W - 40, 10, 30, 30, 10, 'rgba(10,12,28,.8)', '#272d55'); ctx.font = '16px Bungee'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText('✕', W - 25, 32);
+  // dossier
+  rr(ctx, 10, 10, 150, 30, 10, 'rgba(10,12,28,.8)', '#272d55'); ctx.font = '11px Bungee'; ctx.textAlign = 'left'; ctx.fillStyle = '#7fc8ee'; ctx.fillText('📁 DOSSIER ' + laz + '%', 20, 30);
+  ctx.fillStyle = '#f3b93c'; ctx.textAlign = 'right'; ctx.fillText('📌 ' + ST.clues.length + '/5', 152, 30);
+  if (L.type === 'title' || L.type === 'end') {
+    const a = Math.min(1, ST.cardT * 3);
+    ctx.globalAlpha = a; ctx.fillStyle = 'rgba(6,8,20,.82)'; ctx.fillRect(0, 0, W, H);
+    if (L.type === 'title') { bigText(L.a, 220, '#b48cff', 22); bigText(L.b, 268, '#fff', L.b.length > 18 ? 24 : 30, -0.03); }
+    else { ctx.font = '13px Bungee'; ctx.textAlign = 'center'; ctx.fillStyle = '#9aa3d9'; ctx.fillText('FINE', W / 2, 200); ctx.font = '20px Bungee'; ctx.fillStyle = '#fff'; wrapText(L.t, W / 2, 245, W - 50, 30); }
+    if (ST.cardT > 0.6) { ctx.font = '13px Nunito'; ctx.fillStyle = '#9aa3d9'; ctx.textAlign = 'center'; ctx.fillText('tocca per continuare', W / 2, 520); }
+    ctx.globalAlpha = 1; return;
+  }
+  if (L.type === 'clue') {
+    ctx.fillStyle = 'rgba(6,8,20,.6)'; ctx.fillRect(0, 0, W, H);
+    const k = Math.min(1, ST.cardT * 4), sc = 0.7 + 0.3 * (1 - (1 - k) ** 3);
+    ctx.save(); ctx.translate(W / 2, 270); ctx.scale(sc, sc); ctx.rotate(-0.03);
+    rr(ctx, -150, -120, 300, 240, 18, '#f4ecdc', '#f3b93c');
+    ctx.font = '13px Bungee'; ctx.textAlign = 'center'; ctx.fillStyle = '#a3182f'; ctx.fillText('📌 INDIZIO TROVATO ' + ST.clues.length + '/5', 0, -88);
+    ctx.font = '52px serif'; ctx.fillText(L.icon, 0, -22);
+    ctx.font = '16px Bungee'; ctx.fillStyle = '#1b2050'; wrapText(L.name, 0, 20, 270, 22);
+    ctx.font = '700 14px Nunito'; ctx.fillStyle = '#3a3a4a'; wrapText(L.txt, 0, 66, 260, 19);
+    ctx.restore();
+    if (ST.cardT > 0.6) { ctx.font = '13px Nunito'; ctx.fillStyle = '#c9cff5'; ctx.textAlign = 'center'; ctx.fillText('tocca per continuare', W / 2, 430); }
+    return;
+  }
+  // indicatore sopra chi parla
+  const C = L.w && charOf(L.w);
+  if (C && C.obj.parent === activeScene) {
+    const h = toScreen(C.head()), bob = Math.sin(t * 6) * 4;
+    ctx.fillStyle = SPK[L.w][1]; ctx.beginPath(); ctx.moveTo(h.x - 9, h.y - 22 + bob); ctx.lineTo(h.x + 9, h.y - 22 + bob); ctx.lineTo(h.x, h.y - 8 + bob); ctx.fill();
+  }
+  if (L.type === 'choice') {
+    ctx.fillStyle = 'rgba(6,8,20,.55)'; ctx.fillRect(0, 0, W, H);
+    ctx.font = 'italic 800 16px Nunito'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; wrapText(shown, W / 2, 250, W - 50, 22);
+    if (ST.typed >= txt.length) {
+      rr(ctx, 30, 330, W - 60, 56, 16, '#9147ff', '#c9a8ff'); rr(ctx, 30, 400, W - 60, 56, 16, '#a3182f', '#f3b93c');
+      ctx.font = '16px Bungee'; ctx.fillStyle = '#fff'; ctx.fillText(L.opts[0], W / 2, 364); ctx.fillText(L.opts[1], W / 2, 434);
+    }
+    return;
+  }
+  const spk = L.w === 'NARR' ? null : SPK[L.w], col = spk ? spk[1] : '#9aa3d9';
+  rr(ctx, 12, 418, W - 24, 128, 16, 'rgba(10,12,28,.94)', col);
+  if (spk) {
+    const nm = L.n || spk[0]; ctx.font = '13px Bungee'; const nw = ctx.measureText(nm).width + 22;
+    rr(ctx, 24, 402, nw, 26, 10, col); ctx.fillStyle = '#0c1020'; ctx.textAlign = 'left'; ctx.fillText(nm, 35, 420);
+  }
+  ctx.textAlign = 'left'; ctx.font = spk ? '800 17px Nunito' : 'italic 700 16px Nunito'; ctx.fillStyle = spk ? '#fff' : '#c9cff5';
+  wrapText(shown, 28, 454, W - 56, 23);
+  if (ST.typed >= txt.length && Math.floor(t * 2.5) % 2) { ctx.fillStyle = col; ctx.font = '14px Bungee'; ctx.textAlign = 'right'; ctx.fillText('▶', W - 26, 534); }
+}
+
+/* ================= telecamera ================= */
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), camT = new THREE.Vector3(), camL = new THREE.Vector3();
+function aimCamera(target, look, dt, snap) {
+  if (snap) { camPos.copy(target); camLook.copy(look); }
+  else { camPos.lerp(target, Math.min(1, dt * 4)); camLook.lerp(look, Math.min(1, dt * 4)); }
+  camera.position.copy(camPos); camera.lookAt(camLook);
+}
+
+/* ================= loop ================= */
+let last = performance.now(), activeScene = null;
+const confetti = Array.from({ length: 70 }, (_, i) => ({ x: Math.random() * W, y: Math.random() * H, v: 40 + Math.random() * 80, c: i % 2 ? '#7fc8ee' : '#fff', r: Math.random() * 6 }));
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (mode === 'loading') return;
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const anim = !S.reduced, t = now / 1000;
+  stepParts(dt);
+  $('chat').style.opacity = mode === 'intro' || (cur && cur.noChat && (mode === 'play' || mode === 'result')) ? 0 : 1;
+  ctx.setTransform(ovScale, 0, 0, ovScale, 0, 0); ctx.clearRect(0, 0, W, H);
+  let scene, camP, camLk, snap = false;
+
+  if (mode === 'menu') {
+    scene = SC.stadium; const a = anim ? Math.sin(t * 0.25) * 0.35 : 0, r = 15;
+    camP = camT.set(Math.sin(a) * r, 4.2, 2.2 + Math.cos(a) * r); camLk = camL.set(0, 0.4, 2.2);
+    if (reactT > 0) { reactT -= dt; const h = toScreen(reactWho.head()); bubble(h.x, h.y - 4, reactTxt, '#fff', '#0c1020', 14); if (reactT <= 0) { G.pose('ride'); R.pose('sospetto'); } }
+  } else if (mode === 'intro') {
+    scene = SC.studio; phaseT -= dt;
+    const k = 1 - phaseT / phaseLen, e = Math.min(1, k * 3), ease = 1 - (1 - e) ** 3;
+    camP = camT.set(0, 3.4, 20 - ease * 4); camLk = camL.set(0, 0.6, 0); snap = k < 0.05;
+    G.obj.rotation.y = 0.35 + Math.sin(t * 3) * 0.1; R.obj.rotation.y = -0.35 - Math.sin(t * 3) * 0.1;
+  } else if (mode === 'play' || mode === 'result') {
+    scene = SC[cur.scene];
+    const c = cur.cam || scene.userData.cam; camP = camT.copy(c.pos); camLk = camL.copy(c.look);
+    if (anim) camP.x += Math.sin(t * 0.7) * 0.25;
+    if (mode === 'result' && lastRes === 'lose') { camP.lerp(R.head(), 0.25); camLk.lerp(R.head(), 0.4); }
+  } else if (mode === 'cut') {
+    scene = SC[ST.setup.scene]; const c = ST.setup.cam || scene.userData.cam; camP = camT.copy(c.pos); camLk = camL.copy(c.look);
+    if (anim) { camP.x += Math.sin(t * 0.4) * 0.5; camP.z -= Math.sin(t * 0.25) * 0.4; }
+  } else if (mode === 'versus' || mode === 'vsover') {
+    scene = SC.arena; const c = scene.userData.cam; camP = camT.copy(c.pos); camLk = camL.copy(c.look);
+    camP.x += VS.bp.x * 0.25; camLk.x += VS.bp.x * 0.3;
+    if (mode === 'vsover') { camP = camT.set(0, 4.2, 12.5); camLk = camL.set(0, 1.6, 2); }
+  } else {
+    scene = SC.stadium; camP = camT.set(0.4, 3.2, 10); camLk = camL.set(-0.3, 2.3, 2);
+  }
+  if (scene !== activeScene) { snap = true; activeScene = scene; }
+  aimCamera(camP, camLk, dt, snap);
+  if (shakeT > 0) { shakeT -= dt; if (anim) { camera.position.x += rnd(-0.08, 0.08); camera.position.y += rnd(-0.08, 0.08); } }
+  if (scene.userData.tick) scene.userData.tick(t);
+  document.body.classList.toggle('cutMode', mode === 'cut');
+  G.tick(t, dt); R.tick(t, dt); if (N) N.tick(t, dt); if (V) V.tick(t, dt);
+
+  // logica + overlay
+  if (mode === 'intro') {
+    camera.updateMatrixWorld();
+    const k = 1 - phaseT / phaseLen;
+    ctx.font = '13px Bungee'; ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.fillText('GRENBAUD', 18, 40);
+    ctx.textAlign = 'right'; ctx.fillText('RUBINO', W - 18, 225);
+    bigText('VS', 300, '#f3b93c', 64, -0.12, 0.6 + Math.min(1, k * 3) * 0.4);
+    rr(ctx, 16, 436, W - 32, 112, 18, 'rgba(12,16,32,.9)', '#0c1020');
+    ctx.font = '13px Bungee'; ctx.textAlign = 'center'; ctx.fillStyle = '#b48cff'; ctx.fillText((ST.on ? 'EPISODIO ' + ST.ep : 'ROUND ' + (round + 1)) + '  ' + cur.icon, W / 2, 460);
+    bigText(cur.title, 498, '#fff', cur.title.length > 16 ? 23 : 28);
+    ctx.font = '15px Nunito'; ctx.fillStyle = '#c9cff5'; ctx.textAlign = 'center'; ctx.fillText(cur.hint, W / 2, 530);
+    const left = Math.ceil(phaseT * 1.5);
+    if (left < lastTick && left > 0) { lastTick = left; SFX.tick(); }
+    ctx.fillStyle = 'rgba(12,16,32,.7)'; ctx.beginPath(); ctx.arc(W - 42, 46, 30, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(W - 42, 46, 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (phaseT / phaseLen)); ctx.stroke();
+    ctx.font = '24px Bungee'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(String(left), W - 42, 56);
+    if (phaseT <= 0) beginPlay();
+  } else if (mode === 'play') {
+    camera.updateMatrixWorld();
+    cur.update(dt); cur.render(t, dt);
+    if (cur.res) finish(cur.res);
+  } else if (mode === 'result') {
+    camera.updateMatrixWorld();
+    phaseT -= dt; cur.render(t, dt);
+    const k = 1 - phaseT / phaseLen, pop = k < 0.15 ? 2 - k / 0.15 : 1;
+    if (lastRes === 'win') bigText('+' + gain + '% LAZIALE', 470, '#7fc8ee', 30, -0.05, pop);
+    else { const h = toScreen(R.head()); bubble(h.x, h.y - 10, yell, '#ff4d5e', '#fff', 20); bigText('BECCATO!', 470, '#ff4d5e', 44, 0.06, pop); }
+    if (phaseT <= 0) { if (ST.on) storyAfter(lastRes); else if (laz >= 100) endGame(true); else if (lives <= 0) endGame(false); else nextMicro(); }
+  } else if (mode === 'cut') {
+    camera.updateMatrixWorld();
+    const eg = SC.stadium.userData.eagle; if (eg.g.visible) { const fl = Math.sin(t * 9) * 0.6; eg.wl.rotation.z = fl; eg.wr.rotation.z = -fl; eg.g.rotation.y = Math.sin(t * 0.8) * 0.6; }
+    drawCut(dt, t);
+  } else if (mode === 'versus' || mode === 'vsover') {
+    camera.updateMatrixWorld();
+    vsUpdate(t, dt); vsRender(t);
+  } else if (mode === 'over' || mode === 'champ') {
+    camera.updateMatrixWorld();
+    if (mode === 'champ') for (const c of confetti) { if (anim) { c.y += c.v * dt; c.r += dt * 4; if (c.y > H) c.y = -10; } ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.r); ctx.fillStyle = c.c; ctx.fillRect(-3, -5, 6, 10); ctx.restore(); }
+    else { const h = toScreen(R.head()); bubble(h.x, h.y - 6, 'FORZA ROMA SEMPRE!', '#f3b93c', '#8e1f2f', 15); }
+  }
+  if (mode !== 'menu' && mode !== 'intro' && mode !== 'cut') drawGSay(dt, scene);
+  renderer.render(scene, camera);
+  drawParts();
+  if (flash > 0) { flash -= dt; ctx.fillStyle = `rgba(255,255,255,${flash * 2})`; ctx.fillRect(0, 0, W, H); }
+}
+
+/* ================= dimensioni ================= */
+let ovScale = 1;
+function fit() {
+  const r = $('stage').getBoundingClientRect();
+  const sc = Math.min(r.width / W, r.height / H);
+  const cw = Math.round(W * sc), ch = Math.round(H * sc);
+  $('wrap').style.width = cw + 'px'; $('wrap').style.height = ch + 'px';
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); ovScale = sc * dpr;
+  renderer.setSize(cw, ch, false);
+}
+addEventListener('resize', fit);
+
+/* ================= input ================= */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function press(x = W / 2, y = H / 2) { if (mode === 'play' && !held) { held = true; cur.down(x, y); } }
+function release() { if (held) { held = false; if (mode === 'play') cur.up(); } }
+addEventListener('pointerdown', audio, { capture: true });
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (mode === 'cut') { const r = cv.getBoundingClientRect(); storyTap((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H); return; }
+  if (mode === 'versus') { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H; if (x > W - 50 && y < 50) vsQuit(); return; }
+  if (mode === 'menu') {
+    const r = cv.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    for (const [C, p, txt] of [[R, 'arrabbiato', pick(YELL)], [G, 'esulta', pick(['FORZA LAZIO!', 'AHAHAHAH', 'È LAZIALE!'])]]) {
+      if (ray.intersectObject(C.obj, true).length) { C.pose(p); reactT = 1.6; reactWho = C; reactTxt = txt; C === R ? SFX.yell() : SFX.pop(); const h = toScreen(C.head()); burst(h.x, h.y, ['#7fc8ee', '#fff'], 14, 180); break; }
+    }
+    return;
+  }
+  const r = cv.getBoundingClientRect(); press((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H);
+});
+addEventListener('pointerup', release); addEventListener('pointercancel', release);
+addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat) { audio(); press(); if (mode === 'play') e.preventDefault(); } });
+addEventListener('keyup', e => { if (e.code === 'Space') release(); });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ================= menu e impostazioni ================= */
+$('bPlay').onclick = startGame;
+$('bAgain').onclick = () => ST.last ? storyStart(false) : VS.winner >= 0 && mode === 'vsover' ? startVersus() : startGame();
+$('bMenu').onclick = () => { only = null; ST.last = false; VS.winner = -1; if (endScarf) R.obj.remove(endScarf); laz = 0; lives = 3; hud(); toMenu(); };
+$('bHow').onclick = () => show('how');
+$('bPick').onclick = () => show('pick');
+$('bStory').onclick = () => { const sv = storyGet(); $('bStoryCont').hidden = !sv; if (sv) $('bStoryCont').textContent = '▶ Continua: ' + (sv.ep ? 'Episodio ' + sv.ep : 'Prologo'); const e = (S.endings || []).length; $('storyInfo').textContent = 'Finali trovati: ' + e + '/3'; show('storyScr'); };
+$('bStoryCont').onclick = () => storyStart(true);
+$('bStoryNew').onclick = () => storyStart(false);
+$('bStoryBack').onclick = () => show('menu');
+$('bVs').onclick = startVersus;
+$('bPickBack').onclick = () => show('menu');
+{
+  const g = $('pickGrid');
+  const all = document.createElement('button'); all.className = 'all'; all.innerHTML = '🎲 Tutte a caso'; all.onclick = () => { only = null; startGame(); }; g.appendChild(all);
+  MICRO.forEach((m, i) => { const b = document.createElement('button'); b.className = 'sec'; b.innerHTML = '<span>' + m.icon + '</span>' + m.name; b.onclick = () => { only = i; startGame(); }; g.appendChild(b); });
+}
+$('bHowBack').onclick = () => show('menu');
+$('bSet').onclick = () => show('settings');
+$('bSetBack').onclick = () => show('menu');
+$('sSfx').checked = S.sfx; $('sMusic').checked = S.music; $('sVol').value = S.vol; $('sRed').checked = S.reduced; $('sShadow').checked = S.shadows;
+$('sSfx').onchange = e => { S.sfx = e.target.checked; save(); SFX.pop(); };
+$('sMusic').onchange = e => { S.music = e.target.checked; save(); audio(); };
+$('sVol').oninput = e => { S.vol = +e.target.value; if (master) master.gain.value = S.vol; save(); };
+$('sRed').onchange = e => { S.reduced = e.target.checked; save(); };
+$('sShadow').onchange = e => { S.shadows = e.target.checked; save(); applyShadows(); };
+function applyShadows() { for (const s of Object.values(SC)) if (s.userData.sun) s.userData.sun.castShadow = S.shadows; }
+let resetArm = 0;
+$('bReset').onclick = e => {
+  if (Date.now() - resetArm < 3000) { best = 0; save(); hud(); e.target.textContent = 'Cancellato'; resetArm = 0; }
+  else { resetArm = Date.now(); e.target.textContent = 'Sicuro? Tocca ancora'; setTimeout(() => { e.target.textContent = 'Cancella'; }, 3000); }
+};
+
+/* ================= avvio ================= */
+hud(); fit(); requestAnimationFrame(frame);
+const loader = new GLTFLoader(), prog = { grenbaud: 0, rubino: 0 };
+const loadOne = n => new Promise((res, rej) => loader.load(n + '.json', res, e => { prog[n] = e.loaded; const kb = Math.round((prog.grenbaud + prog.rubino) / 1024); $('loadTxt').textContent = 'Carico i personaggi… ' + kb + ' KB'; $('loadFill').style.width = Math.min(100, kb / 22) + '%'; }, rej));
+Promise.all([loadOne('grenbaud'), loadOne('rubino')]).then(([g, r]) => {
+  G = new Char(g, 'G_', 'pelle_g'); R = new Char(r, 'R_', 'pelle_r');
+  SC = { room: buildRoom(), stadium: buildStadium(), night: buildNight(), studio: buildStudio(), arena: buildArena(), kitchen: buildKitchen() };
+  applyShadows();
+  $('loading').hidden = true; toMenu(); last = performance.now();
+}).catch(err => { $('loadTxt').textContent = 'Non riesco a caricare i personaggi. Ricarica la pagina.'; console.error(err); });
+</script>
+</body>
+</html>
