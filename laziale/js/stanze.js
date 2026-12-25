@@ -1,5 +1,5 @@
 // Gli interni: lo studio di Rubino e la stanza di GrenBaud, come si vedono in live
-import { THREE, RoundedBoxGeometry, tela, grana, macchie, rnd, rr } from './base.js';
+import { THREE, TOUCH, RoundedBoxGeometry, tela, grana, macchie, rnd, rr } from './base.js';
 
 const std = o => new THREE.MeshStandardMaterial({ roughness: .7, ...o });
 const neon = (c, k = 3) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) });
@@ -17,6 +17,8 @@ const legno = (a, b, viola) => tela(1024, 1024, (g, w, h) => { for (let y = 0; y
 const testo = (w, h, f) => new THREE.MeshStandardMaterial({ map: tela(w, h, f, { clamp: 1 }), roughness: .6 });
 const T = (g, s, x, y, f, c, mw) => { g.font = f; g.fillStyle = c; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y, mw); };
 
+// misure del muro del murale (metri, z rispetto allo studio, dist = distanza della camera) e zona dell'aquila (0..1)
+export const MURO = { w: 9.4, h: 3.15, z: -4.1, dist: 5.0 }, AQUILA = { x: .181, y: .5, rx: .15, ry: .36 };
 // ---------- murale: versione giallorossa e versione a sorpresa ----------
 function murale(lazio) {
   return tela(2048, 704, (g, w, h) => {
@@ -49,13 +51,20 @@ const schermo = (t, c, righe) => tela(512, 288, (g, w, h) => { g.fillStyle = '#0
 export function studioRubino() {
   const S = new Stanza(0, -300, 0, 9.4, 8.2, 3.15), { W, D, H } = S, X = W / 2, Z = D / 2;
   const lt = legno([124, 115, 106], [158, 149, 139]); lt.repeat.set(2.4, 2.1); const pav = std({ map: lt, bumpMap: lt, bumpScale: .6, roughness: .42 }); S.p(pav, W, D, 0, 0, 0, [-Math.PI / 2, 0, 0]);
-  const bi = std({ color: 0x8f8b88, roughness: .95 }); S.p(bi, W, D, 0, H, 0, [Math.PI / 2, 0, 0]); const m1 = murale(0), m2 = murale(1), mm = std({ map: m1, roughness: .72 }); S.p(mm, W, H, 0, H / 2, -Z); S.murale = v => { mm.map = v ? m2 : m1; mm.needsUpdate = true; };
+  const bi = std({ color: 0x8f8b88, roughness: .95 }); S.p(bi, W, D, 0, H, 0, [Math.PI / 2, 0, 0]); const m1 = murale(0), m2 = murale(1), mm = std({ map: m1, roughness: .72 }); S.p(mm, W, H, 0, H / 2, -Z); 
+  // terza versione: quella che il giocatore pulisce col rullo. Si dipinge il murale vecchio sopra a quello di Gren
+  const mw = TOUCH ? 1024 : 2048, mh = mw * 704 / 2048, m3 = tela(mw, mh, g => g.drawImage(m2.image, 0, 0, mw, mh), { clamp: 1 }), g3 = m3.image.getContext('2d'); m3.generateMipmaps = false; m3.minFilter = THREE.LinearFilter; const v1 = document.createElement('canvas'); v1.width = mw; v1.height = mh; v1.getContext('2d').drawImage(m1.image, 0, 0, mw, mh); const vecchio = g3.createPattern(v1, 'no-repeat'), v2 = document.createElement('canvas'); v2.width = mw; v2.height = mh; v2.getContext('2d').drawImage(m2.image, 0, 0, mw, mh); const nuovo = g3.createPattern(v2, 'no-repeat');
+  S.muroVecchio = () => { g3.drawImage(v1, 0, 0); mm.map = m3; m3.needsUpdate = mm.needsUpdate = true; }; // si parte dal giallorosso, per dipingerci sopra
+  S.murale = (v, griglia, gx, gy) => { // v: 0 giallorosso, 1 di Gren; griglia: stringa di 0/1 con le parti gia' pulite
+    if (!v) mm.map = m1; else { g3.globalCompositeOperation = 'source-over'; g3.drawImage(m2.image, 0, 0, mw, mh); mm.map = m3; if (griglia) { g3.fillStyle = vecchio; g3.beginPath(); const a = mw / gx, b = mh / gy; for (let i = 0; i < griglia.length; i++) if (griglia[i] === '1') { const x = (i % gx + .5) * a, y = (Math.floor(i / gx) + .5) * b; g3.moveTo(x + a, y); g3.arc(x, y, a, 0, 6.3); } g3.fill(); } m3.needsUpdate = true; } mm.needsUpdate = true; };
+  S.pulisci = (ax, ay, bx, by, d, celeste) => { g3.strokeStyle = celeste ? nuovo : vecchio; g3.lineCap = g3.lineJoin = 'round'; g3.lineWidth = d / W * mw; g3.beginPath(); g3.moveTo(ax * mw, ay * mh); g3.lineTo(bx * mw + .01, by * mh); g3.stroke(); m3.needsUpdate = true; };
   S.p(std({ color: 0x2f5a37, roughness: 1 }), D, H, -X, H / 2, 0, Math.PI / 2); S.p(std({ color: 0xb9b3ae }), D, H, X, H / 2, 0, -Math.PI / 2); S.p(std({ color: 0x4b1720 }), W, H, 0, H / 2, Z, Math.PI);
   // parete d'edera a sinistra
   const ft = tela(256, 256, (g, w, h) => { for (let i = 0; i < 260; i++) { g.save(); g.translate(rnd() * w, rnd() * h); g.rotate(rnd() * 6); g.fillStyle = `hsl(${rr(98, 135)},${rr(35, 60)}%,${rr(16, 40)}%)`; g.beginPath(); g.ellipse(0, 0, rr(10, 19), rr(5, 9), 0, 0, 7); g.fill(); g.restore(); } }); const fm = std({ map: ft, alphaTest: .4, side: 2, roughness: .9 }); for (let i = 0; i < 46; i++) S.p(fm, 1.0, 1.0, -X + rr(.03, .22), rr(.3, H - .1), rr(-Z, 0), [rr(-.3, .3), Math.PI / 2 + rr(-.5, .5), rr(0, 6)]);
   // led viola in alto a destra e lungo il soffitto
   const led = neon('#a63cff', 2.6); S.b(led, .03, .03, D - .2, X - .05, H - .08, 0, 0, { s: 0, r: 0 }); S.b(led, W - .2, .03, .03, 0, H - .06, -Z + .05, 0, { s: 0, r: 0 });
-  // poltrone reclinabili nere
+  // poltrone reclinabili nere (tutto quello che sta davanti al muro si sposta quando si pulisce)
+  const n0 = S.G.children.length;
   const pel = std({ color: 0x17171a, roughness: .38 }), et = testo(256, 64, (g, w, h) => { g.fillStyle = '#17171a'; g.fillRect(0, 0, w, h); T(g, 'RUBINO', w / 2, h / 2 + 3, '900 44px Arial', '#e8b51e', 230); });
   const poltrona = (x, z, r) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = r; S.G.add(g); const o = { p: g, n: 4 }; S.b(pel, .66, .34, .72, 0, .3, .04, 0, { ...o, r: .06 }); S.b(pel, .62, .17, .62, 0, .5, .08, 0, { ...o, r: .075 }); S.b(pel, .66, .78, .24, 0, .84, -.34, [-.24, 0, 0], { ...o, r: .1 }); S.b(pel, .6, .3, .16, 0, 1.12, -.30, [-.24, 0, 0], { ...o, r: .075 }); S.b(pel, .58, .42, .1, 0, .32, .47, [-.25, 0, 0], { ...o, r: .045 }); for (const s of [-1, 1]) { S.b(pel, .2, .56, .86, s * .42, .33, .02, 0, { ...o, r: .09 }); S.b(pel, .22, .12, .8, s * .42, .62, .03, 0, { ...o, r: .055 }); } S.p(et, .34, .085, 0, 1.15, -.195, [-.24, 0, 0], { p: g }); S.muro(x, z, 1.0, 1.0); };
   poltrona(-2.6, -2.2, .5); poltrona(.75, -3.0, 0); poltrona(1.95, -2.9, -.12);
@@ -68,6 +77,7 @@ export function studioRubino() {
   const fr = std({ color: 0x101012, roughness: .35 }); S.b(fr, .62, 1.75, .6, -4.1, .88, -3.5, .35, { r: .03 }); const fg = tela(256, 640, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#dff3ff'); q.addColorStop(1, '#7fb4d8'); g.fillStyle = q; g.fillRect(0, 0, w, h); for (let r = 0; r < 5; r++) { g.fillStyle = '#5b6a75'; g.fillRect(0, 122 + r * 124, w, 7); for (let k = 0; k < 7; k++) { g.fillStyle = `hsl(${[350, 205, 95, 45, 280][(r + k) % 5]},75%,45%)`; g.beginPath(); g.roundRect(10 + k * 35, 44 + r * 124, 27, 78, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(15 + k * 35, 50 + r * 124, 5, 66); } } }, { clamp: 1 }); const fp = S.p(new THREE.MeshBasicMaterial({ map: fg }), .5, 1.45, -4.1 + Math.sin(.35) * .305, .95, -3.5 + Math.cos(.35) * .305, .35); const rs = neon('#ff2b38', 2); S.b(rs, .56, .03, .02, -4.1 + Math.sin(.35) * .31, 1.72, -3.5 + Math.cos(.35) * .31, .35, { s: 0, r: 0 }); S.muro(-4.1, -3.5, .9, .8);
   // maglia bianca appesa
   const mg = testo(256, 256, (g, w, h) => { g.fillStyle = '#f1f0ee'; g.fillRect(0, 0, w, h); g.fillStyle = '#a21a2c'; g.fillRect(0, 0, w, 26); T(g, 'RUBINO', w / 2, 74, '800 40px Arial', '#a21a2c'); T(g, '10', w / 2, 158, '900 120px Arial', '#a21a2c'); }); S.b(mg, .5, .66, .05, -4.35, 1.05, -2.3, 1.1, { r: .02 }); for (const s of [-1, 1]) S.b(std({ color: 0xa21a2c }), .2, .26, .05, -4.35 + Math.cos(1.1) * s * .32, 1.24, -2.3 - Math.sin(1.1) * s * .32, [0, 1.1, s * .5], { r: .02 }); S.c(fr, .015, .015, 1.6, -4.42, .8, -2.34); S.c(fr, .2, .22, .03, -4.42, .015, -2.34);
+  S.davanti = S.G.children.slice(n0);
   // scaffale nero con pupazzi, caschi e borse
   const me = std({ color: 0x0f0f11, roughness: .5, metalness: .6 }); for (const z of [-3.2, -1.6]) for (const x of [-.02, -.42]) S.b(me, .035, 2.1, .035, X - .1 + x, 1.05, z, 0, { r: .004 }); for (const y of [.2, .75, 1.3, 1.85]) S.b(me, .46, .03, 1.65, X - .32, y, -2.4, 0, { r: .004 }); S.muro(X - .3, -2.4, .6, 1.8);
   const pup = (x, y, z, c1, c2, s = 1, or = 0) => { const a = std({ color: c1, roughness: .5 }), b = std({ color: c2, roughness: .5 }); S.b(a, .13 * s, .16 * s, .1 * s, x, y + .1 * s, z, -1.57, { r: .04 * s, n: 3 }); S.m(new THREE.SphereGeometry(.092 * s, 18, 14), b, x, y + .25 * s, z, 0).scale.set(1, .92, 1.05); for (const q of [-1, 1]) { S.m(new THREE.SphereGeometry(.019 * s, 8, 8), std({ color: 0x080808, roughness: .1 }), x - .083 * s, y + .26 * s, z + q * .034 * s); if (or) S.m(new THREE.ConeGeometry(.03 * s, .08 * s, 6), b, x, y + .35 * s, z + q * .055 * s); } };
@@ -84,7 +94,7 @@ export function studioRubino() {
   // porta
   S.b(std({ color: 0x2a2223, roughness: .5 }), 1.0, 2.1, .06, -3.1, 1.05, Z - .03, 0, { r: .01 }); S.b(std({ color: 0xc9b37a, metalness: .8, roughness: .3 }), .12, .03, .06, -2.75, 1.0, Z - .09); S.p(testo(256, 80, (g, w, h) => { g.fillStyle = '#123'; g.fillRect(0, 0, w, h); T(g, 'USCITA', w / 2, h / 2, '900 50px Arial', '#8ff0b0'); }), .5, .16, -3.1, 2.3, Z - .01, Math.PI);
   S.luce(0xffe2c0, 11, 1.2, 2.3, 2.0, 13, 1); S.luce(0xffd9ad, 8, -1.6, 2.2, -.8, 10); S.luce(0xb050ff, 8, 3.7, 2.4, -2.6, 7); S.luce(0x9fd4ff, 2.2, -3.6, 1.2, -2.9, 3); S.G.add(new THREE.HemisphereLight(0xfff0e0, 0x7a6a60, .75));
-  S.esce = [-3.1, 3.2]; S.entra = [-3.1, 2.7, Math.PI]; S.punti = [{ x: 0, z: -1.7, t: 'Guarda il murale', k: 'murale' }, { x: -3.55, z: -2.75, t: 'Apri il frigo', k: 'frigo' }, { x: .3, z: 1.2, t: 'Siediti in live', k: 'live' }, { x: 3.8, z: -2.4, t: 'Guarda lo scaffale', k: 'scaffale' }]; return S;
+  S.esce = [-3.1, 3.2]; S.entra = [-3.1, 2.7, Math.PI]; S.punti = [{ x: 0, z: -1.7, t: 'Guarda il murale', k: 'murale' }, { x: -3.55, z: -2.75, t: 'Apri il frigo', k: 'frigo' }, { x: .3, z: 1.2, t: 'Siediti in live', k: 'live' }, { x: 3.8, z: -2.4, t: 'Guarda lo scaffale', k: 'scaffale' }, { x: -3.3, z: -1.1, t: 'Prendi la sciarpa', k: 'sciarpa' }]; return S;
 }
 
 export function stanzaGren() {

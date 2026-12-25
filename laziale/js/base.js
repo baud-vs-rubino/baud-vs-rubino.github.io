@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { Passo } from './passo.js';
 export { THREE, mergeGeometries, RoundedBoxGeometry };
 
 export const TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -63,7 +64,7 @@ export function colora(g, c) { g = g.index ? g.toNonIndexed() : g; const n = g.a
 export function unisci(l) { return mergeGeometries(l.map(g => { g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k); return g; })); }
 
 // ---------- modelli di Blender ----------
-const b64 = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
+export const b64 = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
 // un solo materiale: colore per vertice (sRGB) + ruvidita', metallo, vernice per vertice
 export function matVertici(o = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, ...o });
@@ -78,36 +79,48 @@ export function matVertici(o = {}) {
   return m;
 }
 export function geoDaParti(parti, tinta) {
-  let nv = 0, ni = 0; const D = parti.map(p => { const pos = b64(p.p, Uint16Array), col = b64(p.c, Uint8Array), idx = b64(p.i, p.big ? Uint32Array : Uint16Array), r = { p, pos, col, idx, n: pos.length / 3 }; if (p.bi) { r.bi = b64(p.bi, Uint8Array); r.bw = b64(p.bw, Uint8Array); } nv += r.n; ni += idx.length; return r; });
-  const P = new Float32Array(nv * 3), C = new Uint8Array(nv * 3), R = new Float32Array(nv * 3), I = new Uint32Array(ni), BI = new Uint8Array(nv * 4), BW = new Uint8Array(nv * 4), zone = {}; let o = 0, k = 0;
-  for (const d of D) { const { p } = d, s = p.sz / 65535; for (let i = 0; i < d.n; i++) { for (let j = 0; j < 3; j++) { P[(o + i) * 3 + j] = d.pos[i * 3 + j] * s + p.lo[j]; } R[(o + i) * 3] = p.rough; R[(o + i) * 3 + 1] = p.met || 0; R[(o + i) * 3 + 2] = p.n === 'vernice' ? 1 : 0; } C.set(d.col, o * 3); if (d.bi) { BI.set(d.bi, o * 4); BW.set(d.bw, o * 4); } for (let i = 0; i < d.idx.length; i++) I[k++] = d.idx[i] + o; zone[p.n] = [o, d.n]; o += d.n; }
+  let nv = 0, ni = 0; const D = parti.map(p => { const pos = b64(p.p, Uint16Array), col = b64(p.c, Uint8Array), idx = b64(p.i, p.big ? Uint32Array : Uint16Array), r = { p, pos, col, idx, n: pos.length / 3 }; if (p.v) r.v = b64(p.v, Int8Array); if (p.t) r.t = b64(p.t, Uint16Array); if (p.bi) { r.bi = b64(p.bi, Uint8Array); r.bw = b64(p.bw, Uint8Array); } nv += r.n; ni += idx.length; return r; });
+  const P = new Float32Array(nv * 3), C = new Uint8Array(nv * 3), R = new Float32Array(nv * 3), I = new Uint32Array(ni), BI = new Uint8Array(nv * 4), BW = new Uint8Array(nv * 4), zone = {}, conN = D.every(d => d.v), conT = parti.some(p => p.t), N = conN && new Int8Array(nv * 3), T = conT && new Uint16Array(nv * 2); let o = 0, k = 0;
+  for (const d of D) { const { p } = d, s = p.sz / 65535; for (let i = 0; i < d.n; i++) { for (let j = 0; j < 3; j++) { P[(o + i) * 3 + j] = d.pos[i * 3 + j] * s + p.lo[j]; } R[(o + i) * 3] = p.rough; R[(o + i) * 3 + 1] = p.met || 0; R[(o + i) * 3 + 2] = p.n === 'vernice' ? 1 : 0; } C.set(d.col, o * 3); if (conN) N.set(d.v, o * 3); if (conT) { if (d.t) T.set(d.t, o * 2); else for (let i = 0; i < d.n; i++) { T[(o + i) * 2] = p.tb[0] * 65535; T[(o + i) * 2 + 1] = p.tb[1] * 65535; } } if (d.bi) { BI.set(d.bi, o * 4); BW.set(d.bw, o * 4); } for (let i = 0; i < d.idx.length; i++) I[k++] = d.idx[i] + o; zone[p.n] = [o, d.n]; o += d.n; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3, true)); g.setAttribute('aRM', new THREE.BufferAttribute(R, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
   if (D[0].bi) { g.setAttribute('skinIndex', new THREE.BufferAttribute(BI, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(BW, 4, true)); }
-  g.computeVertexNormals(); g.userData.zone = zone; return g;
+  if (conT) g.setAttribute('uv', new THREE.BufferAttribute(T, 2, true)); if (conN) g.setAttribute('normal', new THREE.BufferAttribute(N, 3, true)); else g.computeVertexNormals(); g.userData.zone = zone;
+  // livelli di dettaglio: stessi vertici, meno triangoli. 0 = da vicino, 1 = in gioco, 2 = lontano e ombre
+  const ind = k => { if (!parti.some(p => p['i' + k])) return null; const l = []; let o = 0; for (const d of D) { const s = d.p['i' + k], x = s != null ? b64(s, d.p.big ? Uint32Array : Uint16Array) : d.idx; for (let i = 0; i < x.length; i++) l.push(x[i] + o); o += d.n; } return new THREE.BufferAttribute(new Uint32Array(l), 1); };
+  livelli(g, ind(1), ind(2)); return g;
 }
+function livelli(g, i1, i2) { const f = i => { if (!i) return g; const q = new THREE.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(i); return q; }; g.userData.i1 = i1; g.userData.i2 = i2; g.userData.L = [g, f(i1), f(i2)]; }
+// le ombre si disegnano col modello leggero, anche quando quello a schermo e' dettagliato
+export function ombraLeggera(m) { const i2 = m.geometry.userData.i2; if (!i2) return; let v; m.onBeforeShadow = (r, o, c, s, g) => { v = g.index; g.index = i2; }; m.onAfterShadow = (r, o, c, s, g) => { g.index = v; }; }
 export const prendi = u => fetch(u).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); });
 
 // ---------- personaggio con scheletro ----------
+const PALP = .62;
+// materiale con la pelle dipinta (se il modello ha la sua immagine)
+export function matUmano(dati, base, o = {}) { if (!dati.tex) return base; const x = new THREE.TextureLoader().load(base + dati.tex); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; return matVertici({ map: x, ...o }); }
 export class Umano {
+  // piu' lontano dalla camera, meno triangoli (con un margine, per non fare avanti e indietro)
+  dettaglio(d, a, b) { const m = this.liv; let k = d < a * (m === 0 ? 1.15 : 1) ? 0 : d < b * (m === 2 ? .87 : 1) ? 1 : 2; if (k !== m) { this.liv = k; this.m.geometry = this.geoL[k]; } }
   constructor(dati, geo, mat, tinte) {
-    this.g = new THREE.Group(); this.o = {}; this.t = Math.random() * 10; this.modo = 'fermo'; this.passo = 0; this.vel = 0;
-    if (tinte) { const c = geo.attributes.color.array.slice(), z = geo.userData.zone; for (const [n, t] of Object.entries(tinte)) { if (!z[n]) continue; const [a, k] = z[n]; for (let i = a; i < a + k; i++) for (let j = 0; j < 3; j++) c[i * 3 + j] = Math.min(255, c[i * 3 + j] * t[j]); }
-      const g2 = new THREE.BufferGeometry(); for (const k in geo.attributes) g2.setAttribute(k, geo.attributes[k]); g2.setAttribute('color', new THREE.BufferAttribute(c, 3, true)); g2.setIndex(geo.index); geo = g2; }
+    if (dati.tex) mat = dati.mat ||= matUmano(dati, 'm/'); geo ||= dati.geo ||= geoDaParti(dati.parts);
+    this.g = new THREE.Group(); this.o = {}; this.t = Math.random() * 10; this.modo = 'fermo'; this.vel = 0;
+    this.base = geo; if (tinte) { const c = geo.attributes.color.array.slice(), z = geo.userData.zone; for (const [n, t] of Object.entries(tinte)) { if (!z[n]) continue; const [a, k] = z[n]; for (let i = a; i < a + k; i++) for (let j = 0; j < 3; j++) c[i * 3 + j] = Math.min(255, c[i * 3 + j] * t[j]); }
+      const g2 = new THREE.BufferGeometry(); for (const k in geo.attributes) g2.setAttribute(k, geo.attributes[k]); g2.setAttribute('color', new THREE.BufferAttribute(c, 3, true)); g2.setIndex(geo.index); g2.userData.zone = z; livelli(g2, geo.userData.i1, geo.userData.i2); geo = g2; }
     const B = dati.bones.map(b => { const o = new THREE.Bone(); o.name = b.n; this.o[b.n] = o; return o; });
     dati.bones.forEach((b, i) => { const q = b.par >= 0 ? dati.bones[b.par].p : [0, 0, 0]; B[i].position.set(b.p[0] - q[0], b.p[1] - q[1], b.p[2] - q[2]); if (b.par >= 0) B[b.par].add(B[i]); });
-    this.m = new THREE.SkinnedMesh(geo, mat); this.m.add(B[0]); this.m.updateMatrixWorld(true); this.m.bind(new THREE.Skeleton(B)); this.m.castShadow = this.m.receiveShadow = true; this.m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .95, 0), 1.6); this.hy = B[0].position.y;
+    this.m = new THREE.SkinnedMesh(geo, mat); this.m.add(B[0]); this.m.updateMatrixWorld(true);
+    // il modello e' scolpito a braccia aperte: ogni osso sa com'era girato li' (a, q), cosi' le spalle si piegano bene
+    const inv = dati.bones[0].a && dati.bones.map(b => new THREE.Matrix4().compose(new THREE.Vector3(...b.a), new THREE.Quaternion(...b.q), new THREE.Vector3(1, 1, 1)).invert()); this.m.bind(new THREE.Skeleton(B, inv), new THREE.Matrix4()); this.m.castShadow = this.m.receiveShadow = true; this.m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .95, 0), 1.6); this.hy = B[0].position.y; this.geoL = geo.userData.L; this.zone = geo.userData.zone; this.liv = 0; ombraLeggera(this.m);
     const s = dati.h / 1.8; this.m.scale.setScalar(s); this.g.add(this.m); this.pos = this.g.position; this.dir = 0;
-    this.q = {}; for (const n in this.o) this.q[n] = [0, 0, 0]; this.largo = 0;
+    this.q = {}; this.p = {}; for (const n in this.o) { this.q[n] = [0, 0, 0]; this.p[n] = [0, 0, 0]; } this.largo = 0; this.py = 0; this.passo = new Passo(dati, s);
   }
+  // ricolora una zona di un modello gia' tinto (chi ha tinte ha i suoi colori)
+  tingi(zona, t) { const z = this.zone[zona], q = this.m.geometry.attributes.color, o = this.base.attributes.color; if (!z || q === o) return; for (let i = z[0] * 3, f = i + z[1] * 3; i < f; i++) q.array[i] = Math.min(255, o.array[i] * t[i % 3]); q.needsUpdate = true; }
   // t: secondi, anima in base al modo
   anima(dt) {
     this.t += dt; const t = this.t, q = this.q, z = (n, x = 0, y = 0, w = 0) => { q[n][0] = x; q[n][1] = y; q[n][2] = w; }; for (const n in q) z(n);
-    let hy = 0, hr = 0; const S = Math.sin, br = S(t * 1.7) * .012, L = .06 + this.largo, m = this.modo;
-    if (this.vel > .15 && (m === 'fermo' || m === 'porta')) {
-      const v = this.vel, corsa = clamp((v - 2.2) / 2.5, 0, 1); this.passo += dt * (v < 2.3 ? 2.0 + v * 2.0 : 5.6 + v * 1.0); const f = this.passo, A = lerp(.48, .82, corsa) * clamp(v / 1.2, .4, 1);
-      for (const [s, k] of [['L', 0], ['R', Math.PI]]) { const a = S(f + k), b = S(f + k - 1.15); z('thigh' + s, -a * A - corsa * .12, 0, s === 'L' ? .02 : -.02); z('shin' + s, Math.max(0, b) * lerp(.85, 1.7, corsa) + .06 + corsa * .1); z('foot' + s, -a * .12 + Math.max(0, -b) * .12); const c = S(f + k + Math.PI); z('uarm' + s, -c * lerp(.42, .85, corsa), 0, s === 'L' ? L : -L); z('farm' + s, -lerp(.22, 1.45, corsa) - Math.max(0, c) * .3); }
-      z('spine', .03 + corsa * .16, S(f) * .06); z('chest', .02, S(f) * .09); z('hips', 0, -S(f) * .07, S(f) * .03); hy = Math.abs(Math.cos(f)) * lerp(.022, .06, corsa) - .02; z('head', -.05 - corsa * .1, -S(f) * .08);
-    } else if (m === 'seduto') { for (const s of 'LR') { const k = s === 'L' ? 1 : -1; z('thigh' + s, -1.48, k * .14, 0); z('shin' + s, 1.42); z('uarm' + s, -.42, 0, k * .16); z('farm' + s, -.85, 0, -k * .25); } z('spine', -.12 + br); z('head', .08, S(t * .5) * .2); hy = -.36; }
+    let hy = 0; const S = Math.sin, br = S(t * 1.7) * .012, L = .06 + this.largo, m = this.modo;
+    if (m === 'seduto') { for (const s of 'LR') { const k = s === 'L' ? 1 : -1; z('thigh' + s, -1.48, k * .14, 0); z('shin' + s, 1.42); z('uarm' + s, -.42, 0, k * .16); z('farm' + s, -.85, 0, -k * .25); } z('spine', -.12 + br); z('head', .08, S(t * .5) * .2); hy = -.36; }
     else if (m === 'gioca') { for (const s of 'LR') { const k = s === 'L' ? 1 : -1; z('thigh' + s, -1.45, k * .12, 0); z('shin' + s, 1.4); z('uarm' + s, -.75 + S(t * 9 + k) * .02, 0, k * .1); z('farm' + s, -.95 + S(t * 13 + k) * .04, 0, -k * .3); } z('spine', .06 + br); z('head', .05 + S(t * 2) * .04, S(t * .7) * .25); hy = -.36; }
     else if (m === 'telefono') { z('uarmR', -.95, 0, -.12); z('farmR', -1.15, 0, .25); z('uarmL', .02, 0, L); z('farmL', -.15); z('spine', br); z('head', .04, S(t * .6) * .1, .04); z('thighL', 0, 0, .05); z('thighR', 0, 0, -.05); }
     else if (m === 'parla') { const a = S(t * 3.1), b = S(t * 4.3 + 1); z('uarmL', -.35 + a * .15, 0, .22); z('farmL', -1.1 + b * .3, 0, -.2); z('uarmR', -.3 - b * .15, 0, -.2); z('farmR', -1.0 + a * .35, 0, .2); z('spine', br, a * .04); z('head', b * .06, a * .1, S(t * 2) * .04); }
@@ -115,10 +128,18 @@ export class Umano {
     else if (m === 'batti') { const c = S(t * 13) * .16; for (const s of 'LR') { const k = s === 'L' ? 1 : -1; z('uarm' + s, -1.25, 0, k * (.0 + c)); z('farm' + s, -.85, 0, -k * (.42 - c)); } z('spine', .02 + br); z('head', .03, S(t * 2) * .12); hy = Math.abs(S(t * 6.5)) * .02; }
     else if (m === 'canta') { const a = S(t * 6); z('uarmR', -2.3 + a * .25, 0, -.35); z('farmR', -.7 - a * .3); z('uarmL', -1.5, 0, .1); z('farmL', -2.0, 0, -.35); z('spine', -.12, a * .06); z('head', -.28 + a * .05); hy = Math.abs(a) * .03; }
     else if (m === 'esulta') { const j = Math.abs(S(t * 6.5)); for (const s of 'LR') { const k = s === 'L' ? 1 : -1; z('uarm' + s, -2.9 + S(t * 13 + k) * .2, 0, k * .5); z('farm' + s, -.35 - j * .3); z('thigh' + s, -.35 * (1 - j)); z('shin' + s, .6 * (1 - j)); z('foot' + s, .3 * j); } z('head', -.25); hy = j * .32 - .05; }
+    else if (m === 'dipinge') { const a = S(t * 3); z('uarmR', -1.2 + a * .06, 0, -.05); z('farmR', -.55 + a * .1); z('uarmL', -.95 - a * .05, 0, -.3); z('farmL', -.95); z('spine', .05 + br); z('head', -.12, a * .06); }
     else if (m === 'dispera') { for (const s of 'LR') { const k = s === 'L' ? 1 : -1; z('uarm' + s, -1.25, 0, -k * .12); z('farm' + s, -2.05, 0, -k * .32); } z('spine', .14 + br); z('head', .34, S(t * 2.4) * .22); }
     else { z('uarmL', .02 + br, 0, L); z('uarmR', .02 + br, 0, -L); z('farmL', -.16); z('farmR', -.16); z('thighL', 0, 0, .04); z('thighR', 0, 0, -.04); z('spine', br * .8, S(t * .6) * .02); z('head', S(t * .9) * .02, S(t * .37) * .22); }
-    const e = 1 - Math.exp(-dt * 13); for (const n in q) { const r = this.o[n].rotation, a = q[n]; r.x += (a[0] - r.x) * e; r.y += (a[1] - r.y) * e; r.z += (a[2] - r.z) * e; }
-    this.o.hips.position.y += (this.hy + hy - this.o.hips.position.y) * Math.min(1, e * 1.4); this.g.rotation.y = this.dir;
+    if (this.filma) { z('uarmR', -1.25 + br, 0, .1); z('farmR', -.75, 0, .15); } // telefono puntato, anche camminando
+    if (q.jaw) { // bocca e palpebre
+      const canta = m === 'canta' || m === 'sciarpa' || m === 'esulta', pa = this.bocca > 0 || m === 'parla' && this.bocca === undefined; if (this.bocca > 0) this.bocca -= dt; z('jaw', canta ? .16 + .12 * S(t * 9) : pa ? Math.max(0, S(t * 13) * .6 + S(t * 21.7 + 1) * .5) * .17 : m === 'dispera' ? .1 : 0);
+      this.batte = (this.batte ?? 1 + Math.random() * 3) - dt; if (this.batte < -.13) this.batte = Math.random() < .18 ? .12 : 1.8 + Math.random() * 3.6; const c = this.batte < 0 ? 1 : 0; for (const s of 'LR') { this.p['lid' + s][0] = q['lid' + s][0] = c * PALP; } }
+    // la posa si raggiunge piano; il passo ci si mescola sopra, a tempo coi piedi
+    const e = 1 - Math.exp(-dt * 13), P = this.p, k = this.passo; for (const n in q) { const r = P[n], a = q[n]; r[0] += (a[0] - r[0]) * e; r[1] += (a[1] - r[1]) * e; r[2] += (a[2] - r[2]) * e; this.o[n].rotation.set(r[0], r[1], r[2]); } this.py += (hy - this.py) * Math.min(1, e * 1.4);
+    k.apre = this.largo * .7; const w = k.avanza(this, dt, this.vel > .15 && (m === 'fermo' || m === 'porta')), h = this.o.hips.position; h.x = k.sx * w; h.y = this.hy + this.py + (k.sy - this.py) * w; this.m.rotation.z = k.pend;
+    if (w) for (const n in k.q) { if (this.filma && (n === 'uarmR' || n === 'farmR' || n === 'handR')) continue; const a = k.q[n], b = P[n]; this.o[n].rotation.set(b[0] + (a[0] - b[0]) * w, b[1] + (a[1] - b[1]) * w, b[2] + (a[2] - b[2]) * w); }
+    this.g.rotation.y = this.dir;
   }
 }
 // sciarpa biancoceleste da appendere al petto
