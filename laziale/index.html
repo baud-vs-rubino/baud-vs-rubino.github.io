@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Laziale per un giorno</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800;900&family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>
+:root{--ink:#0b1826;--pan:rgba(10,22,36,.82);--cel:#8ed0f3;--gia:#f6bd2b;--ros:#a81c2d;--txt:#f3f7fa;--sub:#b5c6d4;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--txt);font:500 15px/1.4 Barlow,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:3px solid var(--gia);outline-offset:3px}
+.d{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:800}
+#hud{position:fixed;inset:0;pointer-events:none}#hud button{pointer-events:auto}
+#mis{position:absolute;left:calc(14px + var(--sl));top:calc(14px + var(--st));max-width:min(300px,calc(100vw - 206px));background:var(--pan);border-radius:12px;padding:10px 14px 11px}
+#mis b{display:block;font-size:20px;line-height:1.1}#mis span{color:var(--sub);font-size:14px;line-height:1.3;display:block;margin-top:3px}
+#ver{margin-top:9px}#ver i{display:block;height:8px;border-radius:4px;background:#26394c;overflow:hidden}#ver i u{display:block;height:100%;width:0;background:var(--ros)}#ver em{font-style:normal;font-size:13px;color:var(--sub)}
+#map{position:absolute;right:calc(14px + var(--sr));top:calc(14px + var(--st));width:124px;height:124px;border-radius:50%;box-shadow:0 0 0 3px var(--pan)}
+#pau{position:absolute;right:calc(148px + var(--sr));top:calc(14px + var(--st));width:44px;height:44px;border-radius:12px;background:var(--pan);display:grid;place-items:center}
+#chat{position:absolute;left:calc(14px + var(--sl));bottom:calc(20px + var(--sb));width:260px;max-height:190px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;font-size:14px;line-height:1.35;text-shadow:0 1px 3px #000,0 0 6px #000a}
+#chat p{margin:2px 0;animation:su .25s ease-out}#chat b{margin-right:5px}@keyframes su{from{transform:translateY(9px);opacity:0}}
+.touch #chat{bottom:auto;top:calc(168px + var(--st));max-height:74px;width:min(230px,58vw);font-size:13px}
+#azi{position:absolute;left:50%;bottom:calc(30px + var(--sb));transform:translateX(-50%);min-height:52px;padding:0 22px;border-radius:14px;background:var(--cel);color:var(--ink);font-size:21px;white-space:nowrap;box-shadow:0 6px 24px #0006}#azi kbd{font:inherit;background:#0b182622;border-radius:6px;padding:1px 8px;margin-right:9px}.touch #azi kbd{display:none}.touch #azi{bottom:calc(196px + var(--sb))}
+#vel{position:absolute;right:calc(20px + var(--sr));bottom:calc(20px + var(--sb));font-size:46px;line-height:1;text-shadow:0 2px 8px #000a}#vel small{font-size:18px;color:var(--sub);margin-left:5px}.touch #vel{right:auto;left:50%;transform:translateX(-50%);bottom:calc(26px + var(--sb));font-size:34px}
+#joy{position:absolute;left:calc(26px + var(--sl));bottom:calc(30px + var(--sb));width:128px;height:128px;border-radius:50%;background:#0b182666;box-shadow:inset 0 0 0 2px #ffffff40}#joy i{position:absolute;left:36px;top:36px;width:56px;height:56px;border-radius:50%;background:#f3f7facc}
+#tb{position:absolute;right:calc(20px + var(--sr));bottom:calc(30px + var(--sb));display:grid;gap:12px}#tb button{width:78px;height:78px;border-radius:50%;background:var(--pan);font-size:18px;box-shadow:inset 0 0 0 2px #ffffff40}#tb button.on,#tb button:active{background:var(--cel);color:var(--ink)}
+#nuv{position:absolute;transform:translate(-50%,-100%);background:#fff;color:var(--ink);font-weight:700;padding:6px 12px;border-radius:12px;max-width:230px;text-align:center;font-size:14px;line-height:1.25}
+#avv{position:absolute;left:50%;top:26%;transform:translateX(-50%);font-size:clamp(28px,6vw,50px);line-height:1;text-align:center;text-shadow:0 3px 18px #000c;width:min(92vw,760px);text-wrap:balance}#avv small{display:block;font:600 16px/1.35 Barlow,sans-serif;margin-top:8px}
+#dia{position:fixed;left:50%;bottom:calc(24px + var(--sb));transform:translateX(-50%);width:min(680px,calc(100vw - 28px));background:var(--pan);border-radius:16px;padding:14px 20px 16px;text-align:left;min-height:112px;display:block}#dia b{font-size:22px;color:var(--cel)}#dia b.r{color:var(--gia)}#dia p{margin:3px 0 0;font-size:18px;line-height:1.38;font-weight:600}#dia small{position:absolute;right:18px;bottom:10px;color:var(--sub);font-size:13px}
+#nero{position:fixed;inset:0;background:#05090e;opacity:0;pointer-events:none;transition:opacity .35s}#nero.on{opacity:1}
+#cor{position:fixed;left:0;right:0;bottom:0;padding:0 14px calc(18px + var(--sb));display:grid;justify-items:center;gap:12px;background:linear-gradient(transparent,#06101bd9 42%)}
+#tif{width:min(620px,100%);display:flex;align-items:center;gap:12px;font-size:20px}#tif i{flex:1;height:14px;border-radius:7px;background:#ffffff2b;overflow:hidden}#tif u{display:block;height:100%;width:30%;background:var(--cel)}
+#pis{position:relative;width:min(620px,100%);height:74px;border-radius:14px;background:#06101bcc;overflow:hidden}#pis .z{position:absolute;left:64px;top:5px;width:64px;height:64px;margin-left:-32px;border-radius:50%;box-shadow:inset 0 0 0 4px #fff}#pis .n{position:absolute;top:9px;left:0;width:56px;height:56px;margin-left:-28px;border-radius:50%;display:grid;place-items:center;font-size:26px;color:var(--ink);will-change:transform}
+#bot{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(620px,100%)}#bot button{min-height:68px;border-radius:14px;color:var(--ink);font-size:24px;line-height:1}#bot small{display:block;font:600 13px Barlow;margin-top:4px}#bot button:active,#bot button.on{filter:brightness(1.35);transform:translateY(2px)}
+.k0{background:var(--cel)}.k1{background:#f4f8fb}.k2{background:var(--gia)}
+#esu{min-height:92px;width:min(620px,100%);border-radius:18px;background:var(--gia);color:var(--ink);font-size:40px}#esu:active{transform:scale(.98)}
+.sch{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:24px max(24px,var(--sr)) calc(30px + var(--sb)) max(24px,var(--sl));background:linear-gradient(90deg,#07111cdb,#07111c66 46%,transparent 75%);overflow:auto}
+.sch .in{max-width:470px}.sch h1{font:900 clamp(56px,11vw,108px)/.84 "Barlow Condensed","Arial Narrow",sans-serif;margin:0 0 .3em;text-wrap:balance}.sch h1 em{font-style:normal;color:var(--cel)}.sch p{font-size:17px;margin:0 0 20px;color:#dbe6ee;max-width:42ch}
+.sch .bt{display:flex;flex-wrap:wrap;gap:10px}.b1,.b2{min-height:54px;padding:0 26px;border-radius:14px;font:800 23px "Barlow Condensed","Arial Narrow",sans-serif}.b1{background:var(--cel);color:var(--ink)}.b2{background:#ffffff24}.b1:hover,.b2:hover{filter:brightness(1.12)}.sch .pic{margin-top:16px;font-size:14px;color:var(--sub)}
+.dial #chat{bottom:calc(152px + var(--sb))}.touch.dial #chat{bottom:auto}
+#hud:has(~ #cor:not([hidden])) #chat{display:none}
+@media (max-width:620px){.sch{background:linear-gradient(0deg,#07111cf2 30%,#07111c14 52%,transparent)}#map{width:96px;height:96px}#pau{right:calc(118px + var(--sr))}#mis b{font-size:18px}}
+@media (max-height:500px){.touch #azi{bottom:calc(74px + var(--sb))}.sch h1{font-size:56px}.touch #chat{display:none}#dia{min-height:0}}
+#imp label{display:flex;justify-content:space-between;align-items:center;gap:20px;min-height:48px;font-size:17px;font-weight:600;border-bottom:1px solid #ffffff1f}#imp input[type=checkbox]{width:26px;height:26px;accent-color:var(--cel)}#imp input[type=range]{width:150px;accent-color:var(--cel)}#imp select{font:inherit;background:#1a2d40;color:var(--txt);border:0;border-radius:8px;padding:9px 12px}#imp .bt{margin-top:18px}#imp{justify-content:center;background:#07111ce8}#imp h2{font:900 44px/1 "Barlow Condensed",sans-serif;margin:0 0 10px}
+#car{position:fixed;inset:0;background:var(--ink);display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px}#car i{width:230px;height:8px;border-radius:4px;background:#22384c;overflow:hidden}#car u{display:block;height:100%;width:4%;background:var(--cel);transition:width .3s}
+.touch #avv{top:34%}@media (min-width:621px){#mis{max-width:300px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" hidden>
+  <div id="mis"><b class="d" id="mt"></b><span id="ms"></span><div id="ver" hidden><i><u></u></i><em>Vergogna: i romanisti ti fissano</em></div></div>
+  <button id="pau" aria-label="Pausa e impostazioni"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="4" y="3" width="4" height="14" rx="1"/><rect x="12" y="3" width="4" height="14" rx="1"/></svg></button>
+  <canvas id="map" width="248" height="248"></canvas>
+  <div id="chat" aria-hidden="true"></div>
+  <div id="nuv" hidden></div><div id="avv" class="d" hidden></div>
+  <div id="joy" hidden><i></i></div>
+  <div id="tb" class="d" hidden><button id="b2">Corri</button><button id="b1">Urla</button></div>
+  <div id="vel" class="d" hidden></div>
+  <button id="azi" class="d" hidden></button>
+</div>
+<div id="cor" class="d" hidden>
+  <div id="tif"><span>TIFO</span><i><u></u></i></div>
+  <div id="pis"><div class="z"></div></div>
+  <div id="bot"><button class="k0" data-k="0">SCIARPA<small>1</small></button><button class="k1" data-k="1">BATTI<small>2</small></button><button class="k2" data-k="2">CANTA<small>3</small></button></div>
+  <button id="esu" hidden>ESULTA!</button>
+</div>
+<button id="dia" hidden><b class="d"></b><p></p><small>tocca per continuare</small></button>
+<div class="sch" id="menu" hidden><div class="in"><h1>Laziale<br><em>per un giorno</em></h1><p>Rubino ha perso la scommessa con GrenBaud. Deve attraversare Roma e andare a tifare Lazio in Curva Nord, con la sciarpa. In diretta.</p><div class="bt"><button class="b1" id="gioca">Gioca</button><button class="b2" id="nuova" hidden>Ricomincia</button><button class="b2" id="opz">Impostazioni</button></div><div class="pic" id="tasti"></div><div class="pic">Fan game non ufficiale, fatto per ridere.</div></div></div>
+<div class="sch" id="imp" hidden><div class="in"><h2>Impostazioni</h2><label>Effetti sonori<input type="checkbox" id="oe"></label><label>Musica<input type="checkbox" id="om"></label><label>Volume<input type="range" id="ov" min="0" max="1" step=".05"></label><label>Grafica<select id="og"><option value="auto">Automatica</option><option value="alta">Alta</option><option value="bassa">Leggera</option></select></label><label>Velocità visuale<input type="range" id="os" min=".4" max="2" step=".1"></label><div class="bt"><button class="b1" id="ich">Chiudi</button><button class="b2" id="canc">Cancella salvataggio</button></div></div></div>
+<div id="nero"></div>
+<div id="car"><div class="d" style="font-size:30px" id="ct">Rubino sta cercando parcheggio</div><i><u></u></i></div>
+<script type="module" src="gioco.js"></script>
+</body>
+</html>
